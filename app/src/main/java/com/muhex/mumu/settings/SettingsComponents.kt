@@ -224,7 +224,7 @@ fun SliderSettingFloat(
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                String.format("%.1f", value), 
+                String.format(java.util.Locale.US, "%.1f", value), 
                 color = Color(0xFF4CAF50), 
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
             )
@@ -243,18 +243,28 @@ fun SliderSettingFloat(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorSection(title: String, colors: List<Color>, selectedColor: Int, onColorSelected: (Color) -> Unit) {
+    val labelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+    val selectedBorder = MaterialTheme.colorScheme.primary
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
-        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            colors.take(8).forEach { color ->
+        Text(title, color = labelColor, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            colors.forEach { color ->
                 Box(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
                         .background(color)
-                        .border(if (selectedColor == color.toArgb()) 2.dp else 0.dp, Color.White, CircleShape)
+                        .border(
+                            width = if (selectedColor == color.toArgb()) 2.dp else 1.dp,
+                            color = if (selectedColor == color.toArgb()) selectedBorder else labelColor.copy(alpha = 0.25f),
+                            shape = CircleShape
+                        )
                         .clickable { onColorSelected(color) }
                 )
             }
@@ -308,12 +318,12 @@ fun DropdownSetting(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
-                    .background(Color(0xFF2C2C2E))
-                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, contentColor.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
             ) {
                 options.forEach { (key, display) ->
                     DropdownMenuItem(
-                        text = { Text(display, color = Color.White) },
+                        text = { Text(display, color = MaterialTheme.colorScheme.onSurface) },
                         onClick = {
                             onSelected(key)
                             expanded = false

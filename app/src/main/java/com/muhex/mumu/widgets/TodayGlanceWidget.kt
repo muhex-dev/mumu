@@ -3,6 +3,7 @@ package com.muhex.mumu.widgets
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -13,6 +14,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -35,7 +37,9 @@ import java.util.Locale
 
 class TodayGlanceWidget : GlanceAppWidget() {
 
-    override val sizeMode: SizeMode = SizeMode.Exact
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        setOf(COMPACT_SIZE, EXPANDED_SIZE)
+    )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
@@ -46,32 +50,31 @@ class TodayGlanceWidget : GlanceAppWidget() {
     @Composable
     private fun TodayWidgetContent() {
         val size = LocalSize.current
-        val currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-        val currentDate = SimpleDateFormat("MMMM dd", Locale.getDefault()).format(Date())
-        val currentDay = SimpleDateFormat("EEEE", Locale.getDefault()).format(Date())
+        val isExpanded = size.width >= EXPANDED_SIZE.width && size.height >= EXPANDED_SIZE.height
+        val now = Date()
+        val locale = Locale.getDefault()
+        val currentTime = SimpleDateFormat("HH:mm", locale).format(now)
+        val currentDate = SimpleDateFormat("MMMM d", locale).format(now)
+        val currentDay = SimpleDateFormat("EEEE", locale).format(now)
 
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(Color.Transparent)
-                .padding(4.dp)
+                .background(CardSurface)
+                .cornerRadius(24.dp)
+                .padding(if (isExpanded) 20.dp else 16.dp)
                 .clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.Top,
             horizontalAlignment = Alignment.Start
         ) {
-            // Top Section: Box + Hello Welcome Back
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Hollow square icon
-                Box(modifier = GlanceModifier.width(42.dp).height(42.dp)) {
-                    // Top line
-                    Box(modifier = GlanceModifier.fillMaxSize().padding(bottom = 33.dp).background(Color.White)) {}
-                    // Bottom line
-                    Box(modifier = GlanceModifier.fillMaxSize().padding(top = 33.dp).background(Color.White)) {}
-                    // Start line
-                    Box(modifier = GlanceModifier.fillMaxSize().padding(end = 33.dp).background(Color.White)) {}
-                    // End line
-                    Box(modifier = GlanceModifier.fillMaxSize().padding(start = 33.dp).background(Color.White)) {}
-                }
+                Box(
+                    modifier = GlanceModifier
+                        .width(4.dp)
+                        .height(if (isExpanded) 34.dp else 28.dp)
+                        .background(AccentColor)
+                        .cornerRadius(2.dp)
+                ) {}
 
                 Spacer(GlanceModifier.width(12.dp))
 
@@ -79,73 +82,77 @@ class TodayGlanceWidget : GlanceAppWidget() {
                     Text(
                         text = "HELLO",
                         style = TextStyle(
-                            color = ColorProvider(Color.White),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
+                            color = ColorProvider(TextSecondary),
+                            fontSize = if (isExpanded) 13.sp else 11.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     )
                     Text(
                         text = "WELCOME BACK",
                         style = TextStyle(
-                            color = ColorProvider(Color.White),
-                            fontSize = 18.sp,
+                            color = ColorProvider(TextPrimary),
+                            fontSize = if (isExpanded) 15.sp else 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                     )
                 }
             }
 
-            Spacer(GlanceModifier.height(if (size.height > 100.dp) 10.dp else 5.dp))
+            Spacer(GlanceModifier.height(if (isExpanded) 12.dp else 8.dp))
 
-            // Middle Section: TODAY
             Text(
                 text = "TODAY",
                 style = TextStyle(
-                    color = ColorProvider(Color.White),
-                    fontSize = 78.sp,
+                    color = ColorProvider(TextPrimary),
+                    fontSize = if (isExpanded) 52.sp else 38.sp,
                     fontWeight = FontWeight.Bold
                 )
             )
 
-            Spacer(GlanceModifier.height(2.dp))
-
-            // Quote Section
-            Column {
+            if (isExpanded) {
+                Spacer(GlanceModifier.height(4.dp))
                 Text(
-                    text = "They call it justice for the poor...and 'influence' for the rich.",
+                    text = "Stay focused, move with intent, and make the day count.",
                     style = TextStyle(
-                        color = ColorProvider(Color.White),
-                        fontSize = 13.sp
-                    )
-                )
-                Text(
-                    text = "In this world, money doesn't erase sin...",
-                    style = TextStyle(
-                        color = ColorProvider(Color.White),
-                        fontSize = 13.sp
-                    )
-                )
-                Text(
-                    text = "it just hires silence.",
-                    style = TextStyle(
-                        color = ColorProvider(Color.White),
-                        fontSize = 13.sp
-                    )
+                        color = ColorProvider(TextSecondary),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Normal
+                    ),
+                    maxLines = 2
                 )
             }
 
             Spacer(GlanceModifier.defaultWeight())
 
-            // Bottom Section: Time - Date. Day
-            Text(
-                text = "$currentTime - $currentDate. $currentDay",
-                style = TextStyle(
-                    color = ColorProvider(Color.White),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = currentTime,
+                    style = TextStyle(
+                        color = ColorProvider(TextPrimary),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 )
-            )
+                Text(
+                    text = "  •  $currentDate · $currentDay",
+                    style = TextStyle(
+                        color = ColorProvider(TextSecondary),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    maxLines = 1
+                )
+            }
         }
+    }
+
+    companion object {
+        private val COMPACT_SIZE = DpSize(180.dp, 110.dp)
+        private val EXPANDED_SIZE = DpSize(280.dp, 160.dp)
+        private val CardSurface = Color(0xA612121A)
+        private val AccentColor = Color(0xFF7C6DFF)
+        private val TextPrimary = Color.White
+        private val TextSecondary = Color(0xB8FFFFFF)
     }
 }
 

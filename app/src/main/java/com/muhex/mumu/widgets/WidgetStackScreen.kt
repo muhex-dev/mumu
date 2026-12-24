@@ -1,13 +1,19 @@
 package com.muhex.mumu.widgets
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.util.Log
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -17,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,7 +50,6 @@ private val OverlayColor = Color(0xCC000000)
 private val TextPrimary  = Color.White
 private val TextMuted    = Color(0x99FFFFFF)
 private val SurfaceColor = Color(0x22FFFFFF)
-private var isPagerAnimating = false
 
 private enum class EditMode { NONE, EDITING }
 
@@ -63,10 +69,19 @@ fun WidgetStackScreen(
     var currentIndex by remember(recomposeKey) { mutableIntStateOf(initialIndex) }
     var editMode     by remember { mutableStateOf(EditMode.NONE) }
     var showIndicators by remember { mutableStateOf(false) }
+    val isPagerAnimating = remember { mutableStateOf(false) }
 
     // Track rendered container size for size reporting
     var containerWidthPx  by remember { mutableIntStateOf(0) }
     var containerHeightPx by remember { mutableIntStateOf(0) }
+
+    // Latest state refs read by listeners installed once in AndroidView.factory
+    val currentSlots by rememberUpdatedState(slots)
+    val currentIndexState by rememberUpdatedState(currentIndex)
+    val currentEditMode by rememberUpdatedState(editMode)
+    val currentWidthPx by rememberUpdatedState(containerWidthPx)
+    val currentHeightPx by rememberUpdatedState(containerHeightPx)
+    val currentHostManager by rememberUpdatedState(widgetHostManager)
 
     val dimAlpha by animateFloatAsState(
         targetValue = if (editMode != EditMode.NONE) 0.6f else 0f,
@@ -99,130 +114,78 @@ fun WidgetStackScreen(
         // ── Two-layer AndroidView pager ───────────────────────────────────────
         AndroidView(
             factory = { ctx ->
-                android.widget.FrameLayout(ctx).apply {
+                val viewConfig = ViewConfiguration.get(ctx)
+                val touchSlop = viewConfig.scaledTouchSlop.toFloat()
+                val minFlingVelocity = viewConfig.scaledMinimumFlingVelocity.toFloat()
+                val minFlingDistance = 50f * ctx.resources.displayMetrics.density
+
+                val widgetContainer = android.widget.FrameLayout(ctx).apply {
+                    id = View.generateViewId()
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
-                    // Layer 0 — widget container with padding for breathing room
-                    addView(android.widget.FrameLayout(ctx).apply {
-                        id = android.R.id.content
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        // Subtle inner padding so widget doesn't touch edges
-                        val padPx = (8 * ctx.resources.displayMetrics.density).toInt()
-                        setPadding(padPx, padPx, padPx, padPx)
-                        clipToPadding = false
-                    })
-                    // Layer 1 — invisible touch interceptor
-                    addView(android.view.View(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    })
+                    val padPx = (8 * ctx.resources.displayMetrics.density).toInt()
+                    setPadding(padPx, padPx, padPx, padPx)
+                    clipToPadding = false
                 }
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(6.dp),           // breathing room so glow isn't clipped
-            update = { root ->
-                val widgetContainer = root.getChildAt(0) as android.widget.FrameLayout
-                val touchOverlay    = root.getChildAt(1)
 
-                // ── Size observer on the root container ──────────────────────
-                // Fires whenever layout changes — during drag, orientation, etc.
-                root.viewTreeObserver.addOnGlobalLayoutListener(
-                    object : ViewTreeObserver.OnGlobalLayoutListener {
-                        override fun onGlobalLayout() {
-                            val w = root.width
-                            val h = root.height
-                            if (w > 0 && h > 0 &&
-                                (w != containerWidthPx || h != containerHeightPx)
-                            ) {
-                                containerWidthPx  = w
-                                containerHeightPx = h
+                val touchOverlay = View(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                }
 
-                                // Report to current widget immediately
-                                val slot = slots.getOrNull(currentIndex)
-                                if (slot != null) {
-                                    widgetHostManager.updateWidgetSize(slot.widgetId, w, h)
-                                }
+                val root = android.widget.FrameLayout(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    addView(widgetContainer)
+                    addView(touchOverlay)
+                }
 
-                                // Also update the widget's own view size hints
-                                val hostView = widgetContainer.getChildAt(0)
-                                if (hostView != null) {
-                                    reportSizeToHostView(
-                                        hostView, w, h,
-                                        widgetContainer.paddingLeft,
-                                        widgetContainer.paddingTop,
-                                        context
-                                    )
-                                }
-                            }
+                // Install global layout listener once and clean it up in onRelease
+                val layoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+                    val w = root.width
+                    val h = root.height
+                    if (w > 0 && h > 0 && (w != currentWidthPx || h != currentHeightPx)) {
+                        containerWidthPx = w
+                        containerHeightPx = h
+
+                        val slot = currentSlots.getOrNull(currentIndexState)
+                        if (slot != null) {
+                            currentHostManager.updateWidgetSize(slot.widgetId, w, h)
                         }
-                    }
-                )
-
-                // ── Load widget view ─────────────────────────────────────────
-                widgetContainer.removeAllViews()
-                val slot = slots.getOrNull(currentIndex)
-                if (slot != null) {
-                    val info = widgetHostManager.getProviderInfo(slot.widgetId)
-                    if (info == null) {
-                        widgetContainer.addView(buildUnavailableView(context))
-                    } else {
-                        try {
-                            val hostView = widgetHostManager.createHostView(slot.widgetId, info)
-                            hostView.layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
+                        val hostView = widgetContainer.getChildAt(0)
+                        if (hostView != null) {
+                            reportSizeToHostView(
+                                hostView, w, h,
+                                widgetContainer.paddingLeft,
+                                widgetContainer.paddingTop
                             )
-
-                            // Report min size from provider info as baseline
-                            val densityVal = context.resources.displayMetrics.density
-                            val minW = (info.minWidth  * densityVal).toInt()
-                            val minH = (info.minHeight * densityVal).toInt()
-                            hostView.minimumWidth  = minW
-                            hostView.minimumHeight = minH
-
-                            widgetContainer.addView(hostView)
-
-                            // Report size immediately after add
-                            widgetContainer.post {
-                                val w = widgetContainer.width
-                                val h = widgetContainer.height
-                                if (w > 0 && h > 0) {
-                                    widgetHostManager.updateWidgetSize(slot.widgetId, w, h)
-                                    reportSizeToHostView(
-                                        hostView, w, h,
-                                        widgetContainer.paddingLeft,
-                                        widgetContainer.paddingTop,
-                                        context
-                                    )
-                                }
-                            }
-                        } catch (e: Exception) {
-                            Log.e("WidgetStack", "createHostView: ${e.message}")
-                            widgetContainer.addView(buildUnavailableView(context))
                         }
                     }
                 }
+                root.viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
+                root.tag = layoutListener
 
-                // ── Gesture detector ─────────────────────────────────────────
-                var startX = 0f; var startY = 0f
-                var isSwiping = false; var longHandled = false
+                // Install gesture detector & touch listener once
+                var startX = 0f
+                var startY = 0f
+                var isHorizontalPaging = false
+                var isChildScrolling = false
+                var longHandled = false
 
-                val gd = GestureDetector(context,
+                val gd = GestureDetector(ctx,
                     object : GestureDetector.SimpleOnGestureListener() {
                         override fun onDown(e: MotionEvent) = true
 
                         override fun onLongPress(e: MotionEvent) {
                             longHandled = true
-                            editMode = if (editMode == EditMode.NONE)
+                            editMode = if (currentEditMode == EditMode.NONE)
                                 EditMode.EDITING else EditMode.NONE
                             root.performHapticFeedback(
                                 android.view.HapticFeedbackConstants.LONG_PRESS
@@ -233,39 +196,49 @@ fun WidgetStackScreen(
                             e1: MotionEvent?, e2: MotionEvent,
                             velocityX: Float, velocityY: Float
                         ): Boolean {
-                            if (editMode != EditMode.NONE) {
-                                editMode = EditMode.NONE; return true
+                            if (currentEditMode != EditMode.NONE) {
+                                editMode = EditMode.NONE
+                                return true
                             }
-                            if (e1 == null || slots.size <= 1) return false
+                            val activeSlots = currentSlots
+                            if (e1 == null || activeSlots.size <= 1) return false
                             val dx = e1.x - e2.x
                             val dy = e1.y - e2.y
-                            if (abs(dx) > abs(dy) * 3
-                                && abs(dx) > 150
-                                && abs(velocityX) > 200
+                            if (abs(dx) > abs(dy) * 2f &&
+                                abs(dx) > minFlingDistance &&
+                                abs(velocityX) > minFlingVelocity
                             ) {
+                                val activeIndex = currentIndexState
                                 val goNext = dx > 0
-                                val newIdx = if (goNext)
-                                    (currentIndex + 1) % slots.size
-                                else if (currentIndex <= 0) slots.size - 1
-                                else currentIndex - 1
+                                val newIdx = if (goNext) {
+                                    (activeIndex + 1) % activeSlots.size
+                                } else if (activeIndex <= 0) {
+                                    activeSlots.size - 1
+                                } else {
+                                    activeIndex - 1
+                                }
 
-                                if (!isPagerAnimating) {
+                                if (!isPagerAnimating.value) {
                                     showIndicators = true
                                     animatePagerTransition(
-                                        root, widgetContainer,
-                                        currentIndex, newIdx, goNext,
-                                        slots, widgetHostManager, context
+                                        root = root,
+                                        widgetContainer = widgetContainer,
+                                        newIndex = newIdx,
+                                        isNext = goNext,
+                                        slots = activeSlots,
+                                        widgetHostManager = currentHostManager,
+                                        context = ctx,
+                                        animatingState = isPagerAnimating
                                     ) {
                                         currentIndex = newIdx
                                         showIndicators = false
-                                        // Report size to newly shown widget
                                         widgetContainer.post {
-                                            val newSlot = slots.getOrNull(newIdx)
-                                            if (newSlot != null && containerWidthPx > 0) {
-                                                widgetHostManager.updateWidgetSize(
+                                            val newSlot = currentSlots.getOrNull(newIdx)
+                                            if (newSlot != null && currentWidthPx > 0) {
+                                                currentHostManager.updateWidgetSize(
                                                     newSlot.widgetId,
-                                                    containerWidthPx,
-                                                    containerHeightPx
+                                                    currentWidthPx,
+                                                    currentHeightPx
                                                 )
                                             }
                                         }
@@ -278,42 +251,126 @@ fun WidgetStackScreen(
                     }
                 )
 
-                touchOverlay.setOnTouchListener { _, event ->
+                touchOverlay.setOnTouchListener { v, event ->
                     gd.onTouchEvent(event)
-                    when (event.action) {
+                    when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            startX = event.x; startY = event.y
-                            isSwiping = false; longHandled = false
-                            if (editMode == EditMode.NONE)
+                            startX = event.x
+                            startY = event.y
+                            isHorizontalPaging = false
+                            isChildScrolling = false
+                            longHandled = false
+                            if (currentEditMode == EditMode.NONE) {
                                 widgetContainer.dispatchTouchEvent(event)
+                            }
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            if (abs(event.x - startX) > 20
-                                || abs(event.y - startY) > 20) {
-                                isSwiping = true
-                                showIndicators = true
-                                val c = MotionEvent.obtain(event).apply {
-                                    action = MotionEvent.ACTION_CANCEL
+                            val dx = abs(event.x - startX)
+                            val dy = abs(event.y - startY)
+                            if (!isHorizontalPaging && !isChildScrolling &&
+                                (dx > touchSlop || dy > touchSlop)
+                            ) {
+                                if (dx > dy * 1.5f && currentSlots.size > 1) {
+                                    isHorizontalPaging = true
+                                    showIndicators = true
+                                    val cancel = MotionEvent.obtain(event).apply {
+                                        action = MotionEvent.ACTION_CANCEL
+                                    }
+                                    widgetContainer.dispatchTouchEvent(cancel)
+                                    cancel.recycle()
+                                } else {
+                                    isChildScrolling = true
                                 }
-                                widgetContainer.dispatchTouchEvent(c)
-                                c.recycle()
+                            }
+                            if (isChildScrolling && currentEditMode == EditMode.NONE) {
+                                widgetContainer.dispatchTouchEvent(event)
                             }
                         }
                         MotionEvent.ACTION_UP -> {
-                            if (!isPagerAnimating) showIndicators = false
-                            if (!isSwiping && !longHandled
-                                && editMode == EditMode.NONE)
+                            if (!isPagerAnimating.value) showIndicators = false
+                            if (!isHorizontalPaging && !longHandled &&
+                                currentEditMode == EditMode.NONE
+                            ) {
                                 widgetContainer.dispatchTouchEvent(event)
-                            isSwiping = false; longHandled = false
+                                v.performClick()
+                            }
+                            isHorizontalPaging = false
+                            isChildScrolling = false
+                            longHandled = false
                         }
                         MotionEvent.ACTION_CANCEL -> {
-                            if (!isPagerAnimating) showIndicators = false
-                            isSwiping = false
+                            if (!isPagerAnimating.value) showIndicators = false
+                            isHorizontalPaging = false
+                            isChildScrolling = false
                             widgetContainer.dispatchTouchEvent(event)
                         }
                     }
                     true
                 }
+
+                root
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp),           // breathing room so glow isn't clipped
+            update = { root ->
+                val widgetContainer = root.getChildAt(0) as android.widget.FrameLayout
+                if (isPagerAnimating.value) return@AndroidView
+
+                val slot = slots.getOrNull(currentIndex)
+                val desiredWidgetId = slot?.widgetId
+                val displayedWidgetId = widgetContainer.tag as? Int
+                if (displayedWidgetId == desiredWidgetId && widgetContainer.childCount > 0) {
+                    return@AndroidView
+                }
+
+                widgetContainer.removeAllViews()
+                widgetContainer.tag = desiredWidgetId
+
+                if (slot != null) {
+                    val info = widgetHostManager.getProviderInfo(slot.widgetId)
+                    if (info == null) {
+                        widgetContainer.addView(buildUnavailableView(context))
+                    } else {
+                        try {
+                            val hostView = widgetHostManager.createHostView(slot.widgetId, info)
+                            hostView.layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+
+                            // AppWidgetProviderInfo minWidth/minHeight are already in pixels
+                            hostView.minimumWidth  = info.minWidth
+                            hostView.minimumHeight = info.minHeight
+
+                            widgetContainer.addView(hostView)
+
+                            widgetContainer.post {
+                                val w = widgetContainer.width
+                                val h = widgetContainer.height
+                                if (w > 0 && h > 0) {
+                                    widgetHostManager.updateWidgetSize(slot.widgetId, w, h)
+                                    reportSizeToHostView(
+                                        hostView, w, h,
+                                        widgetContainer.paddingLeft,
+                                        widgetContainer.paddingTop
+                                    )
+                                }
+                            }
+                        } catch (e: Exception) {
+                            Log.e("WidgetStack", "createHostView: ${e.message}")
+                            widgetContainer.addView(buildUnavailableView(context))
+                        }
+                    }
+                }
+            },
+            onRelease = { root ->
+                val listener = root.tag as? ViewTreeObserver.OnGlobalLayoutListener
+                if (listener != null && root.viewTreeObserver.isAlive) {
+                    root.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+                }
+                root.tag = null
+                isPagerAnimating.value = false
             }
         )
 
@@ -348,40 +405,49 @@ fun WidgetStackScreen(
         ) {
             val currentSlot = slots.getOrNull(currentIndex)
             Column(
+                modifier = Modifier
+                    .widthIn(min = 248.dp, max = 320.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xC214141A))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 // Widget name label
                 val info = currentSlot?.let {
                     widgetHostManager.getProviderInfo(it.widgetId)
                 }
-                val widgetLabel = info?.let {
-                    context.packageManager.getApplicationLabel(
-                        context.packageManager.getApplicationInfo(
-                            it.provider.packageName, 0
-                        )
-                    ).toString()
-                } ?: ""
+                val widgetLabel = remember(info?.provider) {
+                    if (info == null) "" else try {
+                        context.packageManager.getApplicationLabel(
+                            context.packageManager.getApplicationInfo(info.provider.packageName, 0)
+                        ).toString()
+                    } catch (_: Exception) {
+                        info.loadLabel(context.packageManager)
+                    }
+                }
                 if (widgetLabel.isNotEmpty()) {
                     Text(
                         widgetLabel,
-                        color = TextPrimary.copy(alpha = 0.7f),
-                        fontSize = 12.sp,
-                        letterSpacing = 0.5.sp
+                        color = TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.2.sp
                     )
                 }
 
                 // Dot indicator showing which widget we're on
                 if (slots.size > 1) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         slots.forEachIndexed { i, _ ->
                             Box(
                                 Modifier
-                                    .size(if (i == currentIndex) 7.dp else 4.dp)
+                                    .size(width = if (i == currentIndex) 16.dp else 5.dp, height = 5.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (i == currentIndex) Color.White
-                                        else Color.White.copy(0.3f)
+                                        else Color.White.copy(0.32f)
                                     )
                             )
                         }
@@ -390,7 +456,7 @@ fun WidgetStackScreen(
 
                 // Remove + Add row
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(36.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     EditActionButton(
@@ -416,34 +482,31 @@ fun WidgetStackScreen(
                 }
 
                 // Position & Size pill
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(SurfaceColor)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            onEnterPositioning()
-                        }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    onClick = onEnterPositioning,
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.2f))
                 ) {
                     Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 22.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            Icons.Default.OpenWith, null,
+                            Icons.Default.OpenWith,
+                            contentDescription = "Position & Size",
                             tint = TextPrimary,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Text(
                             "Position & Size",
                             color = TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.3.sp
+                            letterSpacing = 0.2.sp
                         )
                     }
                 }
@@ -459,10 +522,20 @@ fun WidgetStackScreen(
                 .align(Alignment.TopCenter)
                 .padding(top = 12.dp)
         ) {
-            Text(
-                "Tap background to dismiss",
-                color = TextMuted, fontSize = 11.sp, letterSpacing = 0.3.sp
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x9912121A))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    "Tap outside to dismiss",
+                    color = TextPrimary.copy(alpha = 0.8f),
+                    fontSize = 11.sp,
+                    letterSpacing = 0.3.sp
+                )
+            }
         }
 
         // ── Page dots (normal mode only) ──────────────────────────────────────
@@ -472,25 +545,30 @@ fun WidgetStackScreen(
             exit = fadeOut(tween(800)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 10.dp)
+                .padding(bottom = 12.dp)
         ) {
             Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x7A12121A))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 slots.forEachIndexed { index, _ ->
                     val isActive = index == currentIndex
                     val animatedWidth by animateDpAsState(
-                        targetValue = if (isActive) 18.dp else 7.dp,
+                        targetValue = if (isActive) 18.dp else 6.dp,
                         animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
                         label = "dotWidth"
                     )
                     Box(
                         Modifier
-                            .size(width = animatedWidth, height = 7.dp)
-                            .clip(RoundedCornerShape(3.5.dp))
+                            .size(width = animatedWidth, height = 6.dp)
+                            .clip(RoundedCornerShape(3.dp))
                             .background(
-                                Color.White.copy(alpha = if (isActive) 1.0f else 0.3f)
+                                Color.White.copy(alpha = if (isActive) 1.0f else 0.32f)
                             )
                     )
                 }
@@ -504,26 +582,21 @@ fun WidgetStackScreen(
 // Needed because some widgets (KWGT, clock widgets) read their own view size.
 
 private fun reportSizeToHostView(
-    hostView: android.view.View,
+    hostView: View,
     containerW: Int,
     containerH: Int,
     paddingH: Int,
-    paddingV: Int,
-    context: android.content.Context
+    paddingV: Int
 ) {
     try {
         val netW = (containerW - paddingH * 2).coerceAtLeast(40)
         val netH = (containerH - paddingV * 2).coerceAtLeast(40)
 
-        // Force measure and layout with exact dimensions
         hostView.measure(
-            android.view.View.MeasureSpec.makeMeasureSpec(
-                netW, android.view.View.MeasureSpec.EXACTLY),
-            android.view.View.MeasureSpec.makeMeasureSpec(
-                netH, android.view.View.MeasureSpec.EXACTLY)
+            View.MeasureSpec.makeMeasureSpec(netW, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(netH, View.MeasureSpec.EXACTLY)
         )
-        hostView.layout(0, 0, netW, netH)
-        hostView.requestLayout()
+        hostView.layout(paddingH, paddingV, paddingH + netW, paddingV + netH)
     } catch (e: Exception) {
         Log.e("WidgetStack", "reportSizeToHostView: ${e.message}")
     }
@@ -531,12 +604,19 @@ private fun reportSizeToHostView(
 
 // ── Unavailable widget placeholder ────────────────────────────────────────────
 
-private fun buildUnavailableView(context: android.content.Context): android.view.View {
+private fun buildUnavailableView(context: android.content.Context): View {
+    val density = context.resources.displayMetrics.density
+    val bg = android.graphics.drawable.GradientDrawable().apply {
+        setColor(android.graphics.Color.argb(148, 20, 20, 26))
+        cornerRadius = 28f * density
+        setStroke((0.75f * density).toInt().coerceAtLeast(1), android.graphics.Color.argb(42, 255, 255, 255))
+    }
     return android.widget.TextView(context).apply {
         text = "Widget unavailable"
-        setTextColor(android.graphics.Color.argb(150, 255, 255, 255))
+        setTextColor(android.graphics.Color.argb(200, 255, 255, 255))
         gravity = android.view.Gravity.CENTER
         textSize = 13f
+        background = bg
         layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -549,23 +629,26 @@ private fun buildUnavailableView(context: android.content.Context): android.view
 private fun animatePagerTransition(
     root: android.widget.FrameLayout,
     widgetContainer: android.widget.FrameLayout,
-    oldIndex: Int,
     newIndex: Int,
     isNext: Boolean,
     slots: List<WidgetSlotModel>,
     widgetHostManager: WidgetHostManager,
     context: android.content.Context,
+    animatingState: MutableState<Boolean>,
     onDone: () -> Unit
 ) {
-    if (isPagerAnimating) return
-    isPagerAnimating = true
+    if (animatingState.value) return
+    animatingState.value = true
 
     val oldView = widgetContainer.getChildAt(0) ?: run {
-        isPagerAnimating = false; return }
+        animatingState.value = false; return
+    }
     val slot = slots.getOrNull(newIndex) ?: run {
-        isPagerAnimating = false; return }
+        animatingState.value = false; return
+    }
     val info = widgetHostManager.getProviderInfo(slot.widgetId) ?: run {
-        isPagerAnimating = false; return }
+        animatingState.value = false; return
+    }
 
     val newView = try {
         widgetHostManager.createHostView(slot.widgetId, info).apply {
@@ -576,7 +659,7 @@ private fun animatePagerTransition(
         }
     } catch (e: Exception) {
         Log.e("WidgetStack", "transition: ${e.message}")
-        isPagerAnimating = false; return
+        animatingState.value = false; return
     }
 
     widgetContainer.addView(newView)
@@ -589,13 +672,12 @@ private fun animatePagerTransition(
             reportSizeToHostView(
                 newView, w, h,
                 widgetContainer.paddingLeft,
-                widgetContainer.paddingTop,
-                context
+                widgetContainer.paddingTop
             )
         }
     }
 
-    val w  = root.width.toFloat(); val h = root.height.toFloat()
+    val w = root.width.toFloat(); val h = root.height.toFloat()
     val cam = 8000f * context.resources.displayMetrics.density
     val dur = 600L
     val interp = FastOutSlowInInterpolator()
@@ -604,21 +686,37 @@ private fun animatePagerTransition(
     oldView.pivotX = if (isNext) w else 0f; oldView.pivotY = h / 2f
     newView.pivotX = if (isNext) 0f else w; newView.pivotY = h / 2f
     newView.translationX = if (isNext) w else -w
-    newView.rotationY    = if (isNext) 90f else -90f
+    newView.rotationY = if (isNext) 90f else -90f
     newView.alpha = 0f; newView.scaleX = 0.9f; newView.scaleY = 0.9f
+
+    var finished = false
+    fun finishTransition(cancelled: Boolean) {
+        if (finished) return
+        finished = true
+        oldView.animate().setListener(null)
+        widgetContainer.removeView(oldView)
+        oldView.rotationY = 0f; oldView.translationX = 0f
+        oldView.alpha = 1f; oldView.scaleX = 1f; oldView.scaleY = 1f
+        newView.rotationY = 0f; newView.translationX = 0f
+        newView.alpha = 1f; newView.scaleX = 1f; newView.scaleY = 1f
+        widgetContainer.tag = slot.widgetId
+        animatingState.value = false
+        if (!cancelled) onDone()
+    }
 
     oldView.animate()
         .rotationY(if (isNext) -90f else 90f)
         .translationX(if (isNext) -w else w)
         .alpha(0f).scaleX(0.9f).scaleY(0.9f)
         .setDuration(dur).setInterpolator(interp)
-        .withEndAction {
-            widgetContainer.removeView(oldView)
-            oldView.rotationY = 0f; oldView.translationX = 0f
-            oldView.alpha = 1f; oldView.scaleX = 1f; oldView.scaleY = 1f
-            isPagerAnimating = false
-            onDone()
-        }.start()
+        .setListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                finishTransition(cancelled = false)
+            }
+            override fun onAnimationCancel(animation: Animator) {
+                finishTransition(cancelled = true)
+            }
+        }).start()
 
     newView.animate()
         .rotationY(0f).translationX(0f)
@@ -639,28 +737,28 @@ private fun EditActionButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(60.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(color.copy(alpha = 0.25f), color)
-                    ),
-                    CircleShape
-                )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick
-                ),
-            contentAlignment = Alignment.Center
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = color.copy(alpha = 0.22f),
+            border = BorderStroke(1.dp, color.copy(alpha = 0.55f)),
+            modifier = Modifier.size(56.dp)
         ) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
         Text(
-            label, color = TextPrimary,
-            fontSize = 12.sp, fontWeight = FontWeight.Medium,
-            letterSpacing = 0.3.sp
+            label,
+            color = TextPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.2.sp
         )
     }
 }
@@ -669,62 +767,75 @@ private fun EditActionButton(
 
 @Composable
 private fun EmptyWidgetState(onAddWidget: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(72.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(AccentColor.copy(0.35f), Color.Transparent)
-                    ), CircleShape
-                ),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .widthIn(max = 320.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color(0x9414141A))
+                .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            FilledIconButton(
+            Surface(
                 onClick = onAddWidget,
-                modifier = Modifier.size(56.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = AccentColor)
+                shape = CircleShape,
+                color = AccentColor.copy(alpha = 0.2f),
+                border = BorderStroke(1.dp, AccentColor.copy(alpha = 0.55f)),
+                modifier = Modifier.size(58.dp)
             ) {
-                Icon(Icons.Default.Add, null,
-                    tint = Color.White, modifier = Modifier.size(28.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add Widget",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "No widgets yet",
-            color = TextPrimary,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.2.sp
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Long-press this area after adding\na widget to edit or reposition it",
-            color = TextMuted, fontSize = 13.sp,
-            textAlign = TextAlign.Center, lineHeight = 19.sp
-        )
-        Spacer(Modifier.height(28.dp))
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 28.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(AccentColor)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onAddWidget
-                )
-        ) {
+            Spacer(Modifier.height(16.dp))
             Text(
-                "Add Widget", color = Color.White,
-                fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.3.sp
+                "Widget Stack",
+                color = TextPrimary,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.1.sp
             )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Add widgets here and swipe between them.\nLong-press anytime to edit or resize.",
+                color = TextMuted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                lineHeight = 19.sp
+            )
+            Spacer(Modifier.height(22.dp))
+            Surface(
+                onClick = onAddWidget,
+                shape = RoundedCornerShape(16.dp),
+                color = AccentColor,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "Add Widget",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.2.sp
+                    )
+                }
+            }
         }
     }
 }

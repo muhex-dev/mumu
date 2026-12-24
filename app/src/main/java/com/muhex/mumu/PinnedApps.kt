@@ -64,36 +64,36 @@ fun PinnedApps(
     val prefs = remember { context.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE) }
     val view = LocalView.current
     
-    var cardBgColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_bg_color", android.graphics.Color.WHITE)) }
+    var cardBgColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_bg_color", 0xFF14141A.toInt())) }
     var strokeColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_stroke_color", android.graphics.Color.WHITE)) }
-    var textColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_text_color", android.graphics.Color.BLACK)) }
-    var cardWidth by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_width", 220f)) }
-    var cardHeight by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_height", 64f)) }
+    var textColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_text_color", android.graphics.Color.WHITE)) }
+    var cardWidth by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_width", 236f)) }
+    var cardHeight by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_height", 62f)) }
     var verticalOffset by remember { mutableFloatStateOf(prefs.getFloat("now_apps_vertical_offset", 0f)) }
     var horizontalOffset by remember { mutableFloatStateOf(prefs.getFloat("now_apps_horizontal_offset", 0f)) }
     var visibleCount by remember { mutableIntStateOf(prefs.getInt("now_apps_visible_count", 3)) }
-    var opacity by remember { mutableFloatStateOf(prefs.getFloat("now_apps_opacity", 1.0f)) }
-    var nowAppsTextSize by remember { mutableFloatStateOf(prefs.getFloat("now_apps_text_size", 15f)) }
+    var opacity by remember { mutableFloatStateOf(prefs.getFloat("now_apps_opacity", 0.78f)) }
+    var nowAppsTextSize by remember { mutableFloatStateOf(prefs.getFloat("now_apps_text_size", 14f)) }
     var displayMode by remember { mutableStateOf(prefs.getString("now_apps_display_mode", "both") ?: "both") }
-    var cornerRadius by remember { mutableFloatStateOf(prefs.getFloat("now_apps_corner_radius", 28f)) }
+    var cornerRadius by remember { mutableFloatStateOf(prefs.getFloat("now_apps_corner_radius", 24f)) }
     var iconSize by remember { mutableFloatStateOf(prefs.getFloat("now_apps_icon_size", 32f)) }
     var fontFamilyName by remember { mutableStateOf(prefs.getString("now_apps_font_family", "sans-serif-condensed") ?: "sans-serif-condensed") }
 
     val listener = remember {
         SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
             when (key) {
-                "now_apps_bg_color" -> cardBgColorInt = p.getInt(key, android.graphics.Color.WHITE)
+                "now_apps_bg_color" -> cardBgColorInt = p.getInt(key, 0xFF14141A.toInt())
                 "now_apps_stroke_color" -> strokeColorInt = p.getInt(key, android.graphics.Color.WHITE)
-                "now_apps_text_color" -> textColorInt = p.getInt(key, android.graphics.Color.BLACK)
-                "now_apps_card_width" -> cardWidth = p.getFloat(key, 220f)
-                "now_apps_card_height" -> cardHeight = p.getFloat(key, 64f)
+                "now_apps_text_color" -> textColorInt = p.getInt(key, android.graphics.Color.WHITE)
+                "now_apps_card_width" -> cardWidth = p.getFloat(key, 236f)
+                "now_apps_card_height" -> cardHeight = p.getFloat(key, 62f)
                 "now_apps_vertical_offset" -> verticalOffset = p.getFloat(key, 0f)
                 "now_apps_horizontal_offset" -> horizontalOffset = p.getFloat(key, 0f)
                 "now_apps_visible_count" -> visibleCount = p.getInt(key, 3)
-                "now_apps_opacity" -> opacity = p.getFloat(key, 1.0f)
-                "now_apps_text_size" -> nowAppsTextSize = p.getFloat(key, 15f)
+                "now_apps_opacity" -> opacity = p.getFloat(key, 0.78f)
+                "now_apps_text_size" -> nowAppsTextSize = p.getFloat(key, 14f)
                 "now_apps_display_mode" -> displayMode = p.getString(key, "both") ?: "both"
-                "now_apps_corner_radius" -> cornerRadius = p.getFloat(key, 28f)
+                "now_apps_corner_radius" -> cornerRadius = p.getFloat(key, 24f)
                 "now_apps_icon_size" -> iconSize = p.getFloat(key, 32f)
                 "now_apps_font_family" -> fontFamilyName = p.getString(key, "sans-serif-condensed") ?: "sans-serif-condensed"
             }
@@ -107,33 +107,40 @@ fun PinnedApps(
 
     if (apps.isEmpty()) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(bottom = 104.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             if (!isEditMode) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                val pillShape = RoundedCornerShape(24.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .graphicsLayer {
                             translationX = horizontalOffset.dp.toPx()
                             translationY = (-verticalOffset).dp.toPx()
                         }
-                        .padding(bottom = 60.dp)
+                        .clip(pillShape)
+                        .background(Color(0xFF121218).copy(alpha = 0.48f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), pillShape)
                         .combinedClickable(
                             onLongClick = onEmptyLongClick,
-                            onClick = {}
+                            onClick = onEmptyLongClick
                         )
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.AddCircle,
                         contentDescription = null,
-                        tint = Color(textColorInt).copy(alpha = 0.3f),
-                        modifier = Modifier.size(40.dp)
+                        tint = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "No apps pinned.\nLong press to add apps.",
-                        color = Color(textColorInt).copy(alpha = 0.4f),
+                        text = "Pin apps · Long press home",
+                        color = Color.White.copy(alpha = 0.88f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
@@ -145,19 +152,26 @@ fun PinnedApps(
     }
 
     var currentList by remember(apps) { mutableStateOf(apps) }
+    val resolvedFontFamily = remember(fontFamilyName) {
+        FontFamily(FontManager.resolveTypeface(fontFamilyName, android.graphics.Typeface.NORMAL))
+    }
+    val safeVisibleCount = visibleCount.coerceAtLeast(1)
 
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .padding(bottom = 104.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         currentList.asReversed().forEachIndexed { index, app ->
             val stackIndex = (currentList.size - 1) - index
-            key(app.packageName + app.label) {
+            key(repository.getAppUniqueId(app)) {
                 NowAppCard(
                     app = app,
                     stackIndex = stackIndex,
                     totalCount = currentList.size,
-                    visibleCount = visibleCount,
+                    visibleCount = safeVisibleCount,
                     cardWidth = cardWidth,
                     cardHeight = cardHeight,
                     cardBgColor = Color(cardBgColorInt).copy(alpha = opacity),
@@ -167,12 +181,13 @@ fun PinnedApps(
                     cornerRadius = cornerRadius,
                     iconSize = iconSize,
                     textSize = nowAppsTextSize,
-                    fontFamily = FontFamily(FontManager.resolveTypeface(fontFamilyName, android.graphics.Typeface.NORMAL)),
+                    fontFamily = resolvedFontFamily,
                     isEditMode = isEditMode,
                     // Pass individual offsets to the card
                     horizontalOffset = horizontalOffset,
                     verticalOffset = verticalOffset,
                     onRotate = {
+                        if (currentList.size <= 1) return@NowAppCard
                         val newList = currentList.toMutableList()
                         val first = newList.removeAt(0)
                         newList.add(first)
@@ -217,7 +232,8 @@ fun NowAppCard(
     val swipeOffset = remember { Animatable(0f) }   
     val rotationZ = remember { Animatable(0f) }     
 
-    val visualStackIndex = stackIndex.coerceAtMost(visibleCount - 1)
+    val safeVisibleCount = visibleCount.coerceAtLeast(1)
+    val visualStackIndex = stackIndex.coerceAtMost(safeVisibleCount - 1)
     val targetScale = 1f - (visualStackIndex * NowAppsConfig.SCALE_STEP)
     
     // PEEK LOGIC: Back cards are offset by 20% of the card height
@@ -230,13 +246,18 @@ fun NowAppCard(
 
     // Depth effect: background cards are solid but slightly dimmed for depth
     val dimFactor = if (stackIndex == 0) 1.0f else 0.95f
-    val targetAlpha = if (stackIndex < visibleCount) 1.0f else 0f
+    val targetAlpha = if (stackIndex < safeVisibleCount) 1.0f else 0f
 
     val animatedScale by animateFloatAsState(targetScale, NowAppsConfig.SETTLE_SPRING, label = "scale")
     val animatedStackY by animateFloatAsState(targetYPx, NowAppsConfig.SETTLE_SPRING, label = "stackY")
     val animatedAlpha by animateFloatAsState(targetAlpha, NowAppsConfig.SETTLE_SPRING, label = "alpha")
 
     val swipeThresholdPx = with(density) { -60.dp.toPx() }
+    val latestTotalCount by rememberUpdatedState(totalCount)
+    val latestVisibleCount by rememberUpdatedState(safeVisibleCount)
+    val latestPeekAmountDp by rememberUpdatedState(peekAmountDp)
+    val latestSwipeThresholdPx by rememberUpdatedState(swipeThresholdPx)
+    val latestOnRotate by rememberUpdatedState(onRotate)
     val cardShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius.dp) }
     val isTopCard = stackIndex == 0
 
@@ -266,19 +287,18 @@ fun NowAppCard(
                 if (!isTopCard || isEditMode) return@pointerInput
                 detectDragGestures(
                     onDragEnd = {
-                        if (swipeOffset.value < swipeThresholdPx) {
+                        if (swipeOffset.value < latestSwipeThresholdPx && latestTotalCount > 1) {
                             scope.launch {
                                 // 1. Calculate jump to back of visible stack
-                                val backIndex = (totalCount - 1).coerceAtMost(visibleCount - 1)
-                                val nextStackY = with(density) { (backIndex * peekAmountDp).dp.toPx() }
-                                val jumpDistance = nextStackY - 0f 
+                                val backIndex = (latestTotalCount - 1).coerceAtMost(latestVisibleCount - 1)
+                                val nextStackY = with(density) { (backIndex * latestPeekAmountDp).dp.toPx() }
 
                                 // 2. Perform rotation
-                                onRotate() 
-                                
+                                latestOnRotate()
+
                                 // 3. Instant compensation to maintain visual continuity
-                                swipeOffset.snapTo(swipeOffset.value - jumpDistance)
-                                
+                                swipeOffset.snapTo(swipeOffset.value - nextStackY)
+
                                 // 4. Smooth settling spring
                                 launch { rotationZ.animateTo(0f, NowAppsConfig.SETTLE_SPRING) }
                                 swipeOffset.animateTo(0f, NowAppsConfig.SETTLE_SPRING)

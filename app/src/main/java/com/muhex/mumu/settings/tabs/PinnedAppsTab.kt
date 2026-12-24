@@ -35,16 +35,16 @@ fun PinnedAppsTab(repository: AppRepository, prefs: SharedPreferences, contentCo
     var nowAppsVisibleCount   by remember { mutableIntStateOf(prefs.getInt("now_apps_visible_count", 3)) }
     var nowAppsVerticalOffset by remember { mutableFloatStateOf(prefs.getFloat("now_apps_vertical_offset", 0f)) }
     var nowAppsHorizontalOffset by remember { mutableFloatStateOf(prefs.getFloat("now_apps_horizontal_offset", 0f)) }
-    var nowAppsCardWidth      by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_width", 220f)) }
-    var nowAppsCardHeight     by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_height", 64f)) }
-    var nowAppsCornerRadius   by remember { mutableFloatStateOf(prefs.getFloat("now_apps_corner_radius", 28f)) }
+    var nowAppsCardWidth      by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_width", 236f)) }
+    var nowAppsCardHeight     by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_height", 62f)) }
+    var nowAppsCornerRadius   by remember { mutableFloatStateOf(prefs.getFloat("now_apps_corner_radius", 24f)) }
     var nowAppsDisplayMode    by remember { mutableStateOf(prefs.getString("now_apps_display_mode", "both") ?: "both") }
     var nowAppsIconSize       by remember { mutableFloatStateOf(prefs.getFloat("now_apps_icon_size", 32f)) }
-    var nowAppsTextSize       by remember { mutableFloatStateOf(prefs.getFloat("now_apps_text_size", 15f)) }
-    var nowAppsBgColor        by remember { mutableIntStateOf(prefs.getInt("now_apps_bg_color", AndroidColor.WHITE)) }
+    var nowAppsTextSize       by remember { mutableFloatStateOf(prefs.getFloat("now_apps_text_size", 14f)) }
+    var nowAppsBgColor        by remember { mutableIntStateOf(prefs.getInt("now_apps_bg_color", 0xFF14141A.toInt())) }
     var nowAppsStrokeColor    by remember { mutableIntStateOf(prefs.getInt("now_apps_stroke_color", AndroidColor.WHITE)) }
-    var nowAppsOpacity        by remember { mutableFloatStateOf(prefs.getFloat("now_apps_opacity", 1.0f)) }
-    var nowAppsTextColor      by remember { mutableIntStateOf(prefs.getInt("now_apps_text_color", AndroidColor.BLACK)) }
+    var nowAppsOpacity        by remember { mutableFloatStateOf(prefs.getFloat("now_apps_opacity", 0.78f)) }
+    var nowAppsTextColor      by remember { mutableIntStateOf(prefs.getInt("now_apps_text_color", AndroidColor.WHITE)) }
 
     LaunchedEffect(Unit) { allApps.value = repository.getAllApps() }
 
@@ -216,23 +216,39 @@ fun PinnedAppsTab(repository: AppRepository, prefs: SharedPreferences, contentCo
         item {
             TextButton(
                 onClick = {
-                    nowAppsCardWidth = 220f
-                    nowAppsCardHeight = 64f
+                    nowAppsCardWidth = 236f
+                    nowAppsCardHeight = 62f
                     nowAppsVerticalOffset = 0f
+                    nowAppsHorizontalOffset = 0f
                     nowAppsVisibleCount = 3
-                    nowAppsCornerRadius = 28f
-                    
+                    nowAppsCornerRadius = 24f
+                    nowAppsDisplayMode = "both"
+                    nowAppsIconSize = 32f
+                    nowAppsTextSize = 14f
+                    nowAppsBgColor = 0xFF14141A.toInt()
+                    nowAppsStrokeColor = AndroidColor.WHITE
+                    nowAppsOpacity = 0.78f
+                    nowAppsTextColor = AndroidColor.WHITE
+
                     prefs.edit {
-                        putFloat("now_apps_card_width", 220f)
-                        putFloat("now_apps_card_height", 64f)
+                        putFloat("now_apps_card_width", 236f)
+                        putFloat("now_apps_card_height", 62f)
                         putFloat("now_apps_vertical_offset", 0f)
+                        putFloat("now_apps_horizontal_offset", 0f)
                         putInt("now_apps_visible_count", 3)
-                        putFloat("now_apps_corner_radius", 28f)
+                        putFloat("now_apps_corner_radius", 24f)
+                        putString("now_apps_display_mode", "both")
+                        putFloat("now_apps_icon_size", 32f)
+                        putFloat("now_apps_text_size", 14f)
+                        putInt("now_apps_bg_color", 0xFF14141A.toInt())
+                        putInt("now_apps_stroke_color", AndroidColor.WHITE)
+                        putFloat("now_apps_opacity", 0.78f)
+                        putInt("now_apps_text_color", AndroidColor.WHITE)
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
             ) {
-                Text("Restore Stack Defaults", color = contentColor.copy(alpha = 0.3f), style = MaterialTheme.typography.labelMedium)
+                Text("Restore Stack Defaults", color = contentColor.copy(alpha = 0.65f), style = MaterialTheme.typography.labelMedium)
             }
         }
     }

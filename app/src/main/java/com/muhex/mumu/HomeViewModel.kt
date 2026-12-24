@@ -73,6 +73,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         isUnifiedSettingsVisible = false
         isDockSettingsVisible = false
         isClockSettingsVisible = false
+        isMuhexSettingsVisible = false
         isQuickMenuVisible = false
         isFontSettingsVisible = false
     }

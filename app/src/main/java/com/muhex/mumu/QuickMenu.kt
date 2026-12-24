@@ -4,14 +4,15 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -64,10 +65,11 @@ fun QuickMenu(
     onDismissFinished: () -> Unit = {}
 ) {
     val isDark = isSystemInDarkTheme()
-    val backgroundColor = if (isDark) Color.Black else Color.White
+    val backgroundColor = if (isDark) Color(0xFF121218).copy(alpha = 0.93f) else Color.White.copy(alpha = 0.95f)
     val contentColor = if (isDark) Color.White else Color.Black
     val secondaryContentColor = contentColor.copy(alpha = 0.6f)
-    val itemBgColor = if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.03f)
+    val itemBgColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+    val cardBorderColor = contentColor.copy(alpha = if (isDark) 0.14f else 0.08f)
 
     val revealProgress = remember { Animatable(0f) }
 
@@ -94,14 +96,19 @@ fun QuickMenu(
             kotlinx.coroutines.delay(10000) // Update every 10s
         }
     }
-    val timeFormatter = SimpleDateFormat("hh:mm a", Locale.getDefault())
-    val dateFormatter = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+    val timeFormatter = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
+    val dateFormatter = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
+    val cardShape = remember { RoundedCornerShape(28.dp) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Transparent)
-            .clickable { onAction(QuickMenuAction.Dismiss) },
+            .background(Color.Black.copy(alpha = 0.35f * revealProgress.value))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onAction(QuickMenuAction.Dismiss) }
+            .navigationBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -127,19 +134,25 @@ fun QuickMenu(
                 }
                 .pointerInput(Unit) {
                     var totalDrag = 0f
+                    var dismissed = false
                     detectVerticalDragGestures(
-                        onDragStart = { totalDrag = 0f },
+                        onDragStart = {
+                            totalDrag = 0f
+                            dismissed = false
+                        },
                         onVerticalDrag = { _, dragAmount ->
                             totalDrag += dragAmount
-                            if (Math.abs(totalDrag) > 150) { // Threshold for swipe dismissal
+                            if (!dismissed && Math.abs(totalDrag) > 150) { // Threshold for swipe dismissal
+                                dismissed = true
                                 onAction(QuickMenuAction.Dismiss)
                             }
                         }
                     )
                 }
                 .clickable(enabled = false) {}
-                .clip(RoundedCornerShape(28.dp))
+                .clip(cardShape)
                 .background(backgroundColor)
+                .border(0.75.dp, cardBorderColor, cardShape)
                 .padding(16.dp) // Reduced main padding from 20dp
         ) {
             // Header
@@ -159,20 +172,31 @@ fun QuickMenu(
             Spacer(modifier = Modifier.height(8.dp)) // Reduced spacer from 12dp
 
             Row(modifier = Modifier.weight(1f)) {
-                // Left Column: App List
-                Column(
-                    modifier = Modifier
-                        .weight(0.45f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    val sortedApps = apps.sortedBy { it.label.lowercase() }
+                // Left Column: App List (lazy to avoid composing/fetching all icons upfront)
+                val appEntries = remember(apps) {
+                    val sorted = apps.sortedBy { it.label.lowercase() }
                     var lastLetter = ""
-                    sortedApps.forEach { app ->
+                    sorted.map { app ->
                         val currentLetter = app.label.take(1).uppercase()
                         val showLetter = currentLetter != lastLetter
                         lastLetter = currentLetter
-                        AppRealItem(if (showLetter) currentLetter else "", app, contentColor) { 
+                        app to (if (showLetter) currentLetter else "")
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.45f)
+                        .fillMaxHeight()
+                ) {
+                    items(
+                        count = appEntries.size,
+                        key = { idx ->
+                            val app = appEntries[idx].first
+                            "${app.packageName}/${app.className}/${app.userHandle.hashCode()}"
+                        }
+                    ) { idx ->
+                        val (app, headerLetter) = appEntries[idx]
+                        AppRealItem(headerLetter, app, contentColor) {
                             onAppClick(app)
                             onAction(QuickMenuAction.Dismiss)
                         }
@@ -298,7 +322,7 @@ private fun AppRealItem(letter: String, app: AppModel, color: Color, onClick: ()
 @Composable
 private fun RowScope.GridItem(icon: ImageVector, label: String, iconColor: Color, labelColor: Color, onClick: () -> Unit = {}) {
     Column(modifier = Modifier.weight(1f).clickable { onClick() }.padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) { // Reduced padding
-        Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { // Reduced from 32dp
+        Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(labelColor.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) { // Reduced from 32dp
             Icon(icon, label, tint = iconColor, modifier = Modifier.size(18.dp)) // Reduced from 20dp
         }
         Spacer(modifier = Modifier.height(2.dp))

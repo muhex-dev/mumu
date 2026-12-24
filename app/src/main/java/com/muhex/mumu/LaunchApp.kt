@@ -1,20 +1,20 @@
 package com.muhex.mumu
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
-import android.os.UserManager
+import android.view.View
 import android.widget.Toast
 
 /**
- * LaunchApp: Utility object to handle application launching with security checks.
+ * LaunchApp: Utility object to handle application launching with security checks
+ * and smooth icon-origin reveal animations.
  */
 object LaunchApp {
 
-    fun launch(context: Context, app: AppModel) {
-        val userManager = context.getSystemService(Context.USER_SERVICE) as UserManager
-        val serial = userManager.getSerialNumberForUser(app.userHandle)
-        val uniqueId = "${app.packageName}:$serial"
+    fun launch(context: Context, app: AppModel, sourceView: View? = null) {
+        val uniqueId = AppRepository.getInstance(context).getAppUniqueId(app)
 
         val prefs = context.getSharedPreferences("locked_prefs", Context.MODE_PRIVATE)
         val lockedApps = prefs.getStringSet("locked_apps", emptySet()) ?: emptySet()
@@ -23,14 +23,14 @@ object LaunchApp {
             AppAuthenticator(context).authenticate { isSuccess ->
                 if (isSuccess) {
                     addToRecents(context, uniqueId)
-                    executeLaunch(context, app)
+                    executeLaunch(context, app, sourceView)
                 } else {
                     Toast.makeText(context, "${app.label} is locked", Toast.LENGTH_SHORT).show()
                 }
             }
         } else {
             addToRecents(context, uniqueId)
-            executeLaunch(context, app)
+            executeLaunch(context, app, sourceView)
         }
     }
 
@@ -49,11 +49,18 @@ object LaunchApp {
         prefs.edit().putString("recent_apps_list", limitedList.joinToString(",")).apply()
     }
 
-    private fun executeLaunch(context: Context, app: AppModel) {
+    private fun executeLaunch(context: Context, app: AppModel, sourceView: View?) {
         val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+        val optionsBundle = sourceView?.takeIf { it.width > 0 && it.height > 0 }?.let { view ->
+            try {
+                ActivityOptions.makeClipRevealAnimation(view, 0, 0, view.width, view.height).toBundle()
+            } catch (_: Exception) {
+                null
+            }
+        }
         try {
             val componentName = ComponentName(app.packageName, app.className)
-            launcherApps.startMainActivity(componentName, app.userHandle, null, null)
+            launcherApps.startMainActivity(componentName, app.userHandle, null, optionsBundle)
         } catch (e: Exception) {
             Toast.makeText(context, "Error launching ${app.label}", Toast.LENGTH_SHORT).show()
         }

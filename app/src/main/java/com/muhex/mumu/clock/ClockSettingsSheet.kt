@@ -33,13 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.muhex.mumu.settings.colorPalette
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-private val colorPalette = listOf(
-    Color.White, Color.Black, Color.Gray, Color.Red, Color(0xFFE91E63), Color(0xFF9C27B0), Color(0xFF673AB7), Color(0xFF3F51B5),
-    Color(0xFF2196F3), Color(0xFF03A9F4), Color(0xFF00BCD4), Color(0xFF009688), Color(0xFF4CAF50), Color(0xFF8BC34A), Color(0xFFFFEB3B), Color(0xFFFFC107)
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,11 +59,15 @@ fun ClockSettingsSheet(
     val offset = remember { Animatable(screenHeightPx) }
     val scope = rememberCoroutineScope()
 
+    var wasVisible by remember { mutableStateOf(false) }
+
     LaunchedEffect(isVisible) {
         if (isVisible) {
+            wasVisible = true
             offset.animateTo(screenHeightPx * 0.05f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow))
-        } else {
+        } else if (wasVisible) {
             offset.animateTo(screenHeightPx, tween(400, easing = FastOutSlowInEasing))
+            wasVisible = false
             onDismissFinished()
         }
     }
@@ -93,7 +93,7 @@ fun ClockSettingsSheet(
             color = backgroundColor,
             shadowElevation = 16.dp
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 // Header Handle
                 HeaderHandle(
                     contentColor = contentColor,
@@ -186,18 +186,18 @@ private fun ClockSettingsContent(prefs: SharedPreferences, contentColor: Color, 
                     SliderSettingFloat("Horizontal Offset", prefs.getFloat("clock_horizontal", 0f), -screenWidth..screenWidth, contentColor) { prefs.edit().putFloat("clock_horizontal", it).apply() }
                     SliderSettingFloat("Vertical Offset", prefs.getFloat("clock_vertical", 0f), -screenHeight..screenHeight, contentColor) { prefs.edit().putFloat("clock_vertical", it).apply() }
                     
-                    Divider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
 
                     SliderSettingFloat("Date Horizontal Offset", prefs.getFloat("clock_date_horizontal", 0f), -screenWidth..screenWidth, contentColor) { prefs.edit().putFloat("clock_date_horizontal", it).apply() }
                     SliderSettingFloat("Date Vertical Offset", prefs.getFloat("clock_date_vertical", 0f), -screenHeight..screenHeight, contentColor) { prefs.edit().putFloat("clock_date_vertical", it).apply() }
 
                     if (isRotating) {
-                        Divider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
+                        HorizontalDivider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
                         SliderSettingFloat("Ring Thickness", prefs.getFloat("clock_ring_thickness", 3f), 1f..20f, contentColor) { prefs.edit().putFloat("clock_ring_thickness", it).apply() }
                         SliderSettingFloat("Pill Thickness", prefs.getFloat("clock_pill_thickness", 2f), 1f..20f, contentColor) { prefs.edit().putFloat("clock_pill_thickness", it).apply() }
                     }
                     
-                    Divider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
                     
                     SliderSettingFloat("Hour Font Size", prefs.getFloat("clock_hour_size", 120f), 20f..500f, contentColor) { prefs.edit().putFloat("clock_hour_size", it).apply() }
                     SliderSettingFloat("Date Font Size", prefs.getFloat("clock_date_size", 34f), 10f..200f, contentColor) { prefs.edit().putFloat("clock_date_size", it).apply() }
@@ -435,7 +435,7 @@ private fun SliderSettingFloat(label: String, initialValue: Float, range: Closed
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = color, fontSize = 13.sp)
-            Text("%.1f".format(value), color = color.copy(alpha = 0.6f), fontSize = 11.sp)
+            Text(String.format(java.util.Locale.US, "%.1f", value), color = color.copy(alpha = 0.6f), fontSize = 11.sp)
         }
         Slider(
             value = value,
@@ -455,23 +455,10 @@ private fun SliderSettingFloat(label: String, initialValue: Float, range: Closed
 
 @Composable
 private fun ColorSection(label: String, palette: List<Color>, selectedArgb: Int, onColorSelected: (Color) -> Unit) {
-    var currentSelected by remember(selectedArgb) { mutableIntStateOf(selectedArgb) }
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(label, color = Color.Gray, fontSize = 11.sp)
-        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            palette.take(8).forEach { color ->
-                val isSelected = color.toArgb() == currentSelected
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(color, CircleShape)
-                        .border(2.dp, if (isSelected) Color(0xFF4CAF50) else Color.Transparent, CircleShape)
-                        .clickable {
-                            currentSelected = color.toArgb()
-                            onColorSelected(color)
-                        }
-                )
-            }
-        }
-    }
+    com.muhex.mumu.settings.ColorSection(
+        title = label,
+        colors = palette,
+        selectedColor = selectedArgb,
+        onColorSelected = onColorSelected
+    )
 }

@@ -4,7 +4,7 @@
 
     <stroke
         android:width="1dp"
-        android:color="@color/onSurface" />
+        android:color="#38808080" />
 
     <corners android:radius="100dp" />
 </shape>

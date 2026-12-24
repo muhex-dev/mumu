@@ -3,7 +3,6 @@ package com.muhex.mumu
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import androidx.compose.ui.platform.ComposeView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -48,7 +47,6 @@ class MainActivity : AppCompatActivity() {
         AppRepository.getInstance(this).registerReceivers()
         setupSystemUI()
         setupNavigation()
-        setupGlobalOverlays()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -65,11 +63,7 @@ class MainActivity : AppCompatActivity() {
 
     // region Initialization
     private fun setupSystemUI() {
-        // Ensure transparent status and navigation bars for edge-to-edge look
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        
-        // Hide status bar on Home by default for a minimal launcher aesthetic
+        // Hide status bar on Home by default for a minimal launcher aesthetic (edge-to-edge handles transparent bars)
         setStatusBarVisible(false)
 
         // Prevent content from being hidden behind system bars in the drawer
@@ -82,17 +76,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupNavigation() {
         onBackPressedDispatcher.addCallback(this, drawerBackCallback)
-    }
-
-    private fun setupGlobalOverlays() {
-        val composeView = ComposeView(this).apply {
-            setContent {
-                PermissionCheckerPopup(onAllGranted = {
-                    // Optional: Refresh fragments or trigger data load after permissions
-                })
-            }
-        }
-        binding.root.addView(composeView)
     }
     // endregion
 

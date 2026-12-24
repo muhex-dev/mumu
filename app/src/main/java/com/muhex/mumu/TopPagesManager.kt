@@ -253,7 +253,7 @@ class TopPagesManager(
         }
         
         val density = context.resources.displayMetrics.density
-        val dotSize = (7 * density).toInt()
+        val dotSize = (6 * density).toInt()
         val pillWidth = (18 * density).toInt() // Premium wider look for active dot
 
         if (container.childCount != displayPages.size) {
@@ -263,10 +263,11 @@ class TopPagesManager(
                 val dot = View(context).apply {
                     val w = if (isActive) pillWidth else dotSize
                     layoutParams = android.widget.LinearLayout.LayoutParams(w, dotSize).apply {
-                        setMargins((5 * density).toInt(), 0, (5 * density).toInt(), 0)
+                        setMargins((3 * density).toInt(), 0, (3 * density).toInt(), 0)
                     }
                     setBackgroundResource(R.drawable.pill_white_solid)
-                    alpha = if (isActive) 1.0f else 0.3f
+                    alpha = if (isActive) 1.0f else 0.34f
+                    contentDescription = "Page ${i + 1} of ${displayPages.size}"
                     setOnClickListener {
                         if (!isAnimating && i != currentPageIndex) {
                             val oldIdx = currentPageIndex
@@ -281,24 +282,28 @@ class TopPagesManager(
             for (i in 0 until container.childCount) {
                 val dot = container.getChildAt(i)
                 val isActive = i == currentPageIndex
-                
+
                 val targetWidth = if (isActive) pillWidth else dotSize
                 val params = dot.layoutParams as android.widget.LinearLayout.LayoutParams
-                
+
+                (dot.tag as? android.animation.ValueAnimator)?.cancel()
                 if (params.width != targetWidth) {
-                    val animator = android.animation.ValueAnimator.ofInt(params.width, targetWidth)
-                    animator.addUpdateListener { anim ->
-                        params.width = anim.animatedValue as Int
-                        dot.layoutParams = params
+                    val animator = android.animation.ValueAnimator.ofInt(params.width, targetWidth).apply {
+                        addUpdateListener { anim ->
+                            params.width = anim.animatedValue as Int
+                            dot.layoutParams = params
+                        }
+                        duration = 280
+                        interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
                     }
-                    animator.duration = 300
-                    animator.interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
+                    dot.tag = animator
                     animator.start()
                 }
 
+                dot.animate().cancel()
                 dot.animate()
-                    .alpha(if (isActive) 1.0f else 0.3f)
-                    .setDuration(300)
+                    .alpha(if (isActive) 1.0f else 0.34f)
+                    .setDuration(280)
                     .withStartAction {
                         dot.setBackgroundResource(R.drawable.pill_white_solid)
                     }
@@ -378,7 +383,7 @@ class TopPagesManager(
             setShowRingNumbers(prefs.getBoolean("clock_show_ring_nums$suffix", true))
             setClockScale(prefs.getFloat("clock_scale$suffix", 1.0f))
             setPillAngle(prefs.getFloat("clock_pill_angle$suffix", 0f))
-            setHorizontalOffset(prefs.getFloat("clock_horizontal$suffix", -1f))
+            setHorizontalOffset(prefs.getFloat("clock_horizontal$suffix", 0f))
             setVerticalOffset(prefs.getFloat("clock_vertical$suffix", 0f))
             
             setDateTextSize(prefs.getFloat("clock_date_size$suffix", 34f))
@@ -414,8 +419,8 @@ class TopPagesManager(
             setRingColor(prefs.getInt("clock_ring_color$suffix", Color.WHITE))
             setRingNumberColor(prefs.getInt("clock_ring_num_color$suffix", Color.WHITE))
             setDateColor(prefs.getInt("clock_date_color$suffix", Color.WHITE))
-            setAuraColor(prefs.getInt("clock_aura_color$suffix", AndroidColor.parseColor("#20FFFFFF")))
-            setCenterDiscColor(prefs.getInt("clock_center_disc_color$suffix", AndroidColor.parseColor("#10FFFFFF")))
+            setAuraColor(prefs.getInt("clock_aura_color$suffix", AndroidColor.parseColor("#33FFFFFF")))
+            setCenterDiscColor(prefs.getInt("clock_center_disc_color$suffix", AndroidColor.parseColor("#26FFFFFF")))
             
             setShowAura(prefs.getBoolean("clock_show_aura$suffix", true))
             setShowCenterDisc(prefs.getBoolean("clock_show_center_disc$suffix", true))

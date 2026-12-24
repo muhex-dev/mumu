@@ -237,9 +237,14 @@ fun ReorderableClockGrid(
                         val globalIndex = rowIndex * columns + colIndex
                         val isDragging = draggingIndex == globalIndex
 
+                        val latestGlobalIndex by rememberUpdatedState(globalIndex)
+                        val latestList by rememberUpdatedState(listForDisplay)
+                        val latestOnMove by rememberUpdatedState(onMove)
+
                         val scale by animateFloatAsState(
                             targetValue = if (isDragging) 1.15f else 1f,
-                            animationSpec = spring(stiffness = Spring.StiffnessLow)
+                            animationSpec = spring(stiffness = Spring.StiffnessLow),
+                            label = "clockDragScale"
                         )
 
                         Box(
@@ -255,10 +260,10 @@ fun ReorderableClockGrid(
                                         shadowElevation = 20.dp.toPx()
                                     }
                                 }
-                                .pointerInput(globalIndex, items) {
+                                .pointerInput(index) {
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = {
-                                            draggingIndex = globalIndex
+                                            draggingIndex = latestGlobalIndex
                                             dragOffset = androidx.compose.ui.geometry.Offset.Zero
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         },
@@ -274,31 +279,31 @@ fun ReorderableClockGrid(
                                             change.consume()
                                             dragOffset += dragAmount
 
+                                            val currentFrom = draggingIndex ?: return@detectDragGesturesAfterLongPress
+                                            val currentList = latestList
+                                            if (currentFrom !in currentList.indices) return@detectDragGesturesAfterLongPress
+
                                             val movedCols = (dragOffset.x / (itemWidthPx + spacingPx)).roundToInt()
                                             val movedRows = (dragOffset.y / (itemHeightPx + spacingPx)).roundToInt()
 
-                                            val targetIndex = (globalIndex + movedRows * columns + movedCols)
-                                                .coerceIn(0, listForDisplay.size - 1)
+                                            val targetIndex = (currentFrom + movedRows * columns + movedCols)
+                                                .coerceIn(0, currentList.lastIndex)
 
-                                            if (targetIndex != draggingIndex && draggingIndex != null) {
-                                                // Real-time swap in the display list
-                                                val newList = listForDisplay.toMutableList()
-                                                val item = newList.removeAt(draggingIndex!!)
+                                            if (targetIndex != currentFrom) {
+                                                val newList = currentList.toMutableList()
+                                                val item = newList.removeAt(currentFrom)
                                                 newList.add(targetIndex, item)
                                                 listForDisplay = newList
 
-                                                // Update dragging index to track the item's new position
                                                 draggingIndex = targetIndex
-                                                // Adjust offset so the item stays under the finger
-                                                val colDiff = (targetIndex % columns) - (globalIndex % columns)
-                                                val rowDiff = (targetIndex / columns) - (globalIndex / columns)
+                                                val colDiff = (targetIndex % columns) - (currentFrom % columns)
+                                                val rowDiff = (targetIndex / columns) - (currentFrom / columns)
                                                 dragOffset = androidx.compose.ui.geometry.Offset(
                                                     dragOffset.x - colDiff * (itemWidthPx + spacingPx),
                                                     dragOffset.y - rowDiff * (itemHeightPx + spacingPx)
                                                 )
 
-                                                // Commit the move to preferences
-                                                onMove(globalIndex, targetIndex)
+                                                latestOnMove(currentFrom, targetIndex)
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                         }

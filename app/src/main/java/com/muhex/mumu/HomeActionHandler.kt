@@ -2,7 +2,10 @@ package com.muhex.mumu
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
@@ -15,7 +18,34 @@ class HomeActionHandler(
     private val onOpenWallpaper: () -> Unit,
     private val onAddWidget: () -> Unit
 ) {
+    private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+    private var torchCameraId: String? = null
     private var isFlashlightOn = false
+
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            if (cameraId == torchCameraId || torchCameraId == null) {
+                isFlashlightOn = enabled
+            }
+        }
+    }
+
+    fun registerTorchCallback() {
+        torchCameraId = findFlashCameraId()
+        try {
+            cameraManager.registerTorchCallback(torchCallback, Handler(Looper.getMainLooper()))
+        } catch (e: Exception) {
+            // Camera service unavailable on some devices/emulators
+        }
+    }
+
+    fun unregisterTorchCallback() {
+        try {
+            cameraManager.unregisterTorchCallback(torchCallback)
+        } catch (e: Exception) {
+            // Ignore if never registered
+        }
+    }
 
     fun handleHomePopupAction(action: HomePopupAction) {
         when (action) {
@@ -52,14 +82,35 @@ class HomeActionHandler(
     }
 
     fun toggleFlashlight() {
-        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val cameraId = torchCameraId ?: findFlashCameraId()?.also { torchCameraId = it }
+        if (cameraId == null) {
+            Toast.makeText(context, "No flashlight available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val targetState = !isFlashlightOn
         try {
-            val cameraId = cameraManager.cameraIdList[0]
-            isFlashlightOn = !isFlashlightOn
-            cameraManager.setTorchMode(cameraId, isFlashlightOn)
-            Toast.makeText(context, if (isFlashlightOn) "Flashlight ON" else "Flashlight OFF", Toast.LENGTH_SHORT).show()
+            cameraManager.setTorchMode(cameraId, targetState)
+            isFlashlightOn = targetState
+            Toast.makeText(context, if (targetState) "Flashlight ON" else "Flashlight OFF", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             Toast.makeText(context, "Flashlight error", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun findFlashCameraId(): String? {
+        return try {
+            val ids = cameraManager.cameraIdList
+            // Prefer back-facing camera with flash, fall back to any flash-capable camera.
+            ids.firstOrNull { id ->
+                val chars = cameraManager.getCameraCharacteristics(id)
+                chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
+                    chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+            } ?: ids.firstOrNull { id ->
+                cameraManager.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        } catch (e: Exception) {
+            null
         }
     }
 

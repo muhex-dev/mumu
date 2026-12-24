@@ -33,7 +33,7 @@ class MuhexScroller @JvmOverloads constructor(
     var customColor: Int? = null
     var lineStrokeWidth = 3f
     var lineMaxAlpha = 90
-    var baseLetterAlpha = 130
+    var baseLetterAlpha = 165
     var animationDuration = 250L
 
     // --- CALLBACKS ---
@@ -169,18 +169,29 @@ class MuhexScroller @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (alphabet.isEmpty() || height <= 0) return false
         val restingX = width - (width * edgePaddingRatio)
 
-        when (event.action) {
+        when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (event.x >= (restingX - touchSlop)) {
                     isTouching = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
                     animateInterpolation(1f)
                     updateSelection(event.y)
                 } else return false
             }
             MotionEvent.ACTION_MOVE -> if (isTouching) updateSelection(event.y)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
+                if (isTouching) {
+                    isTouching = false
+                    selectedIndex = -1
+                    animateInterpolation(0f)
+                    onActionUp?.invoke()
+                    performClick()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
                 if (isTouching) {
                     isTouching = false
                     selectedIndex = -1
@@ -190,6 +201,17 @@ class MuhexScroller @JvmOverloads constructor(
             }
         }
         return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    override fun onDetachedFromWindow() {
+        interpolationAnimator?.cancel()
+        interpolationAnimator = null
+        super.onDetachedFromWindow()
     }
 
     private fun animateInterpolation(target: Float) {
@@ -207,6 +229,7 @@ class MuhexScroller @JvmOverloads constructor(
     }
 
     private fun updateSelection(y: Float) {
+        if (alphabet.isEmpty() || height <= 0) return
         val preciseIndex = (y / height * alphabet.size).coerceIn(0f, alphabet.size - 1f)
         focusIndex = preciseIndex
         

@@ -97,6 +97,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     }
 
     override fun onDestroyView() {
+        hideKeyboard()
         super.onDestroyView()
         prefs.unregisterOnSharedPreferenceChangeListener(this)
         _binding = null
@@ -152,7 +153,12 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     private fun DrawerComposeContent() {
         val anyVisible = isDrawerSettingsVisible || isClockSettingsVisible || isFontSettingsVisible
         androidx.compose.runtime.LaunchedEffect(anyVisible) {
-            binding.drawerSettingsCompose.visibility = if (anyVisible) View.VISIBLE else View.GONE
+            if (anyVisible) {
+                binding.drawerSettingsCompose.visibility = View.VISIBLE
+            } else {
+                kotlinx.coroutines.delay(420)
+                if (_binding != null) binding.drawerSettingsCompose.visibility = View.GONE
+            }
         }
 
         MaterialTheme(
@@ -254,6 +260,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
         binding.searchViewApps.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
                 filterApps(query)
+                hideKeyboard()
                 return true
             }
 
@@ -264,6 +271,13 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
         })
     }
 
+    private fun hideKeyboard() {
+        val view = _binding?.searchViewApps ?: return
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(view.windowToken, 0)
+        view.clearFocus()
+    }
+
     private fun filterApps(query: String?) {
         val filtered = if (query.isNullOrBlank()) {
             fullAppsList
@@ -272,6 +286,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
         }
         allAppsAdapter.submitList(filtered)
         binding.muhexScroller.visibility = if (query.isNullOrBlank()) View.VISIBLE else View.GONE
+        binding.emptySearchText.visibility = if (!query.isNullOrBlank() && filtered.isEmpty()) View.VISIBLE else View.GONE
     }
     // endregion
 
@@ -291,6 +306,13 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
             adapter = allAppsAdapter
             setHasFixedSize(true)
             itemAnimator = null
+            addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(recyclerView: androidx.recyclerview.widget.RecyclerView, newState: Int) {
+                    if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_DRAGGING) {
+                        hideKeyboard()
+                    }
+                }
+            })
         }
     }
 
@@ -301,7 +323,13 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
             } else {
                 repository.getDrawerApps(forceRefresh)
             }
-            allAppsAdapter.submitList(fullAppsList) { updateScrollerAlphabet() }
+            val activeQuery = binding.searchViewApps.query?.toString().orEmpty()
+            val displayList = if (activeQuery.isBlank()) {
+                fullAppsList
+            } else {
+                fullAppsList.filter { it.label.contains(activeQuery, ignoreCase = true) }
+            }
+            allAppsAdapter.submitList(displayList) { updateScrollerAlphabet() }
         }
     }
     // endregion
@@ -318,7 +346,10 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     }
 
     private fun updateScrollerAlphabet() {
-        val alphabet = allAppsAdapter.currentList.map { it.label.uppercase().first() }.distinct().sorted()
+        val alphabet = allAppsAdapter.currentList
+            .mapNotNull { it.label.uppercase().firstOrNull() }
+            .distinct()
+            .sorted()
         binding.muhexScroller.setAlphabet(alphabet)
     }
 
@@ -331,12 +362,15 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
 
     private fun showBubble(letter: String) {
         val bubble = binding.letterPreviewBubble
+        bubble.animate().cancel()
         if (bubble.visibility != View.VISIBLE) {
             bubble.alpha = 0f
             bubble.scaleX = 0.5f
             bubble.scaleY = 0.5f
             bubble.visibility = View.VISIBLE
             bubble.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).setInterpolator(OvershootInterpolator()).start()
+        } else {
+            bubble.alpha = 1f
         }
         if (bubble.text != letter) {
             bubble.text = letter
@@ -345,14 +379,19 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     }
 
     private fun hideBubble() {
-        binding.letterPreviewBubble.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(200).withEndAction {
-            binding.letterPreviewBubble.visibility = View.GONE
+        val bubble = binding.letterPreviewBubble
+        bubble.animate().cancel()
+        bubble.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(200).withEndAction {
+            if (_binding != null) binding.letterPreviewBubble.visibility = View.GONE
         }.start()
     }
 
     private fun animateBubbleBounce(view: View) {
+        view.animate().cancel()
         view.animate().scaleY(1.4f).scaleX(0.8f).setDuration(80).withEndAction {
-            view.animate().scaleY(1f).scaleX(1f).setInterpolator(OvershootInterpolator(1.5f)).setDuration(250).start()
+            if (_binding != null) {
+                view.animate().scaleY(1f).scaleX(1f).setInterpolator(OvershootInterpolator(1.5f)).setDuration(250).start()
+            }
         }.start()
     }
     // endregion
@@ -437,7 +476,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
                 }
                 "Hidden Apps" -> {
                     AppAuthenticator(requireContext()).authenticate { success ->
-                        if (success) {
+                        if (success && isAdded && _binding != null) {
                             showHiddenOnly = true
                             binding.searchViewApps.queryHint = "Search Hidden Apps"
                             refreshAppList()
@@ -462,7 +501,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     // region Animations
     private fun startCircularEnterAnimation() {
         binding.root.post {
-            if (_binding == null) return@post
+            if (_binding == null || !binding.drawerCard.isAttachedToWindow) return@post
             val view = binding.drawerCard
             view.visibility = View.VISIBLE
             val cx = view.width
@@ -476,7 +515,12 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     }
 
     fun startCircularExitAnimation(onComplete: () -> Unit) {
-        val view = binding.drawerCard
+        val currentBinding = _binding
+        if (currentBinding == null || !currentBinding.drawerCard.isAttachedToWindow) {
+            onComplete()
+            return
+        }
+        val view = currentBinding.drawerCard
         val cx = view.width
         val cy = view.height
         val initialRadius = hypot(cx.toDouble(), cy.toDouble()).toFloat()
@@ -551,7 +595,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     }
 
     private fun updateDrawerAppearance() {
-        val opacityProgress = prefs.getInt("drawer_opacity", 100)
+        val opacityProgress = prefs.getInt("drawer_opacity", 85)
         (binding.drawerCard.background?.mutate() as? GradientDrawable)?.let { background ->
             background.alpha = (opacityProgress * 2.55).toInt().coerceIn(0, 255)
         }
@@ -567,7 +611,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
             lineOffsetFromLetter = prefs.getFloat("scroller_line_offset", 40f)
             lineStrokeWidth = prefs.getFloat("scroller_line_thickness", 3f)
             lineMaxAlpha = prefs.getInt("scroller_line_alpha", 90)
-            baseLetterAlpha = prefs.getInt("scroller_base_alpha", 130)
+            baseLetterAlpha = prefs.getInt("scroller_base_alpha", 165)
             animationDuration = prefs.getInt("scroller_anim_duration", 250).toLong()
             touchSlop = prefs.getFloat("scroller_touch_slop", 80f)
             hapticEnabled = prefs.getBoolean("scroller_haptic", true)

@@ -75,8 +75,13 @@ class AppGridAdapter(
             if (nameView?.text != app.label) {
                 nameView?.text = app.label
             }
-            if (nameView?.textSize != labelSizeSp) {
-                nameView?.textSize = labelSizeSp
+            val targetTextSizePx = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP,
+                labelSizeSp,
+                activity.resources.displayMetrics
+            )
+            if (nameView != null && kotlin.math.abs(nameView.textSize - targetTextSizePx) > 0.5f) {
+                nameView.textSize = labelSizeSp
             }
             
             // Load icon lazily using Coil
@@ -119,9 +124,23 @@ class AppGridAdapter(
             
             applyItemAppearance()
 
+            itemView.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start()
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        v.animate().scaleX(1f).scaleY(1f)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
+                            .setDuration(150).start()
+                    }
+                }
+                false
+            }
+
             itemView.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                LaunchApp.launch(activity, app)
+                LaunchApp.launch(activity, app, iconView ?: it)
             }
 
             itemView.setOnLongClickListener {
@@ -147,7 +166,9 @@ class AppGridAdapter(
 
     class AppDiffCallback : DiffUtil.ItemCallback<AppModel>() {
         override fun areItemsTheSame(oldItem: AppModel, newItem: AppModel): Boolean =
-            oldItem.packageName == newItem.packageName && oldItem.userHandle == newItem.userHandle
+            oldItem.packageName == newItem.packageName &&
+                oldItem.className == newItem.className &&
+                oldItem.userHandle == newItem.userHandle
 
         override fun areContentsTheSame(oldItem: AppModel, newItem: AppModel): Boolean =
             oldItem.label == newItem.label && oldItem.lastUpdated == newItem.lastUpdated

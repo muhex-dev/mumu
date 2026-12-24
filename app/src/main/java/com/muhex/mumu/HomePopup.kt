@@ -1,6 +1,8 @@
 package com.muhex.mumu
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -49,15 +51,20 @@ fun HomePopup(
     onAction: (HomePopupAction) -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
-    val backgroundColor = if (isDark) Color.Black else Color.White
+    val backgroundColor = if (isDark) Color(0xFF121218).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.95f)
     val contentColor = if (isDark) Color.White else Color.Black
-    val iconBackground = contentColor.copy(alpha = 0.05f)
+    val iconBackground = contentColor.copy(alpha = 0.07f)
+    val borderColor = contentColor.copy(alpha = if (isDark) 0.14f else 0.08f)
 
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
     
     var verticalOffset by remember { mutableFloatStateOf(0f) }
+
+    BackHandler(enabled = isVisible) {
+        onAction(HomePopupAction.Dismiss)
+    }
 
     // Reset offset when visibility changes to hidden
     LaunchedEffect(isVisible) {
@@ -72,23 +79,25 @@ fun HomePopup(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.3f))
+                .background(Color.Black.copy(alpha = 0.38f))
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { onAction(HomePopupAction.Dismiss) })
-                },
+                }
+                .navigationBarsPadding(),
             contentAlignment = Alignment.BottomCenter
         ) {
             Surface(
                 modifier = Modifier
-                    .padding(bottom = 64.dp)
+                    .padding(bottom = 24.dp)
                     .widthIn(max = 500.dp)
-                    .fillMaxWidth(0.8f)
+                    .fillMaxWidth(0.88f)
                     .offset { IntOffset(0, verticalOffset.roundToInt()) }
                     .clickable(enabled = false) {},
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(30.dp),
                 color = backgroundColor,
                 contentColor = contentColor,
-                tonalElevation = 12.dp
+                border = BorderStroke(0.75.dp, borderColor),
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
