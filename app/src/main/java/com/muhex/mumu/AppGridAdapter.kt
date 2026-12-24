@@ -124,9 +124,23 @@ class AppGridAdapter(
             
             applyItemAppearance()
 
+            itemView.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start()
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        v.animate().scaleX(1f).scaleY(1f)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
+                            .setDuration(150).start()
+                    }
+                }
+                false
+            }
+
             itemView.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                LaunchApp.launch(activity, app)
+                LaunchApp.launch(activity, app, iconView ?: it)
             }
 
             itemView.setOnLongClickListener {

@@ -9,6 +9,27 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
+    <!-- Subtle top & bottom gradient scrims for clock/dock readability on bright wallpapers -->
+    <View
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_home_top_scrim"
+        android:importantForAccessibility="no"
+        app:layout_constraintHeight_percent="0.48"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <View
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_home_bottom_scrim"
+        android:importantForAccessibility="no"
+        app:layout_constraintHeight_percent="0.28"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
     <!--
     ╔══════════════════════════════════════════════════════════════╗
     ║  topSectionWrapper                                           ║

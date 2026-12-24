@@ -124,7 +124,7 @@ fun UnifiedSettingsSheet(
             color = backgroundColor,
             shadowElevation = 0.dp // Modern flat look with better background color
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 HeaderHandle(
                     contentColor = contentColor,
                     sheetOpacity = sheetOpacity,

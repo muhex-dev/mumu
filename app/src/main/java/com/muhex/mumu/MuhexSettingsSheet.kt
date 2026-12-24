@@ -74,7 +74,7 @@ fun MuhexSettingsSheet(
             color = backgroundColor,
             shadowElevation = 24.dp
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 // Drag Handle
                 Box(
                     modifier = Modifier

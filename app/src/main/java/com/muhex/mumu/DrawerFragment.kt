@@ -97,6 +97,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     }
 
     override fun onDestroyView() {
+        hideKeyboard()
         super.onDestroyView()
         prefs.unregisterOnSharedPreferenceChangeListener(this)
         _binding = null
@@ -259,6 +260,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
         binding.searchViewApps.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
                 filterApps(query)
+                hideKeyboard()
                 return true
             }
 
@@ -269,6 +271,13 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
         })
     }
 
+    private fun hideKeyboard() {
+        val view = _binding?.searchViewApps ?: return
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(view.windowToken, 0)
+        view.clearFocus()
+    }
+
     private fun filterApps(query: String?) {
         val filtered = if (query.isNullOrBlank()) {
             fullAppsList
@@ -277,6 +286,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
         }
         allAppsAdapter.submitList(filtered)
         binding.muhexScroller.visibility = if (query.isNullOrBlank()) View.VISIBLE else View.GONE
+        binding.emptySearchText.visibility = if (!query.isNullOrBlank() && filtered.isEmpty()) View.VISIBLE else View.GONE
     }
     // endregion
 
@@ -296,6 +306,13 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
             adapter = allAppsAdapter
             setHasFixedSize(true)
             itemAnimator = null
+            addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(recyclerView: androidx.recyclerview.widget.RecyclerView, newState: Int) {
+                    if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_DRAGGING) {
+                        hideKeyboard()
+                    }
+                }
+            })
         }
     }
 

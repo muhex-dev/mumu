@@ -93,7 +93,7 @@ fun ClockSettingsSheet(
             color = backgroundColor,
             shadowElevation = 16.dp
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 // Header Handle
                 HeaderHandle(
                     contentColor = contentColor,

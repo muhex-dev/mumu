@@ -93,6 +93,20 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <TextView
+        android:id="@+id/emptySearchText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="No apps found"
+        android:textColor="?attr/colorOnSurface"
+        android:alpha="0.55"
+        android:textSize="15sp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- Drawer Settings Overlay (Compose) -->
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/drawerSettingsCompose"
