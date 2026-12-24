@@ -147,66 +147,76 @@ fun DockBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 currentApps.forEachIndexed { index, app ->
-                    val itemWidth = with(density) { (iconSize.dp + spacing.dp).toPx() }
-                    
-                    val animatedOffset by animateFloatAsState(
-                        targetValue = when {
-                            draggingIndex == -1 -> 0f
-                            index == draggingIndex -> dragOffset
-                            else -> {
-                                val targetShift = (dragOffset / itemWidth).roundToInt()
-                                when {
-                                    targetShift > 0 && index > draggingIndex && index <= draggingIndex + targetShift -> -itemWidth
-                                    targetShift < 0 && index < draggingIndex && index >= draggingIndex + targetShift -> itemWidth
-                                    else -> 0f
-                                }
-                            }
-                        },
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "reorder"
-                    )
+                    val appKey = repository.getAppUniqueId(app)
+                    key(appKey) {
+                        val itemWidth = with(density) { (iconSize.dp + spacing.dp).toPx() }.coerceAtLeast(1f)
+                        val latestIndex by rememberUpdatedState(index)
+                        val latestItemWidth by rememberUpdatedState(itemWidth)
+                        val latestApps by rememberUpdatedState(currentApps)
 
-                    DockItem(
-                        app = app,
-                        iconSize = iconSize,
-                        textColor = Color(textColor),
-                        textSize = dockTextSize,
-                        fontFamily = dockFontFamily,
-                        displayMode = displayMode,
-                        isHorizontal = true,
-                        modifier = Modifier
-                            .zIndex(if (index == draggingIndex) 1f else 0f)
-                            .graphicsLayer { translationX = animatedOffset }
-                            .pointerInput(Unit) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { draggingIndex = index },
-                                    onDragEnd = {
-                                        val targetIndex = (draggingIndex + (dragOffset / itemWidth).roundToInt())
-                                            .coerceIn(0, currentApps.size - 1)
-                                        if (targetIndex != draggingIndex) {
-                                            val newList = currentApps.toMutableList()
-                                            val item = newList.removeAt(draggingIndex)
-                                            newList.add(targetIndex, item)
-                                            currentApps = newList
-                                            onOrderChanged(newList)
-                                            repository.updateDockOrderByIds(newList.map { repository.getAppUniqueId(it) })
-                                        }
-                                        draggingIndex = -1
-                                        dragOffset = 0f
-                                    },
-                                    onDragCancel = {
-                                        draggingIndex = -1
-                                        dragOffset = 0f
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        dragOffset += dragAmount.x
+                        val animatedOffset by animateFloatAsState(
+                            targetValue = when {
+                                draggingIndex == -1 -> 0f
+                                index == draggingIndex -> dragOffset
+                                else -> {
+                                    val targetShift = (dragOffset / itemWidth).roundToInt()
+                                    when {
+                                        targetShift > 0 && index > draggingIndex && index <= draggingIndex + targetShift -> -itemWidth
+                                        targetShift < 0 && index < draggingIndex && index >= draggingIndex + targetShift -> itemWidth
+                                        else -> 0f
                                     }
-                                )
+                                }
                             },
-                        onAppClick = onAppClick,
-                        onAppLongClick = onAppLongClick
-                    )
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "reorder"
+                        )
+
+                        DockItem(
+                            app = app,
+                            iconSize = iconSize,
+                            textColor = Color(textColor),
+                            textSize = dockTextSize,
+                            fontFamily = dockFontFamily,
+                            displayMode = displayMode,
+                            isHorizontal = true,
+                            modifier = Modifier
+                                .zIndex(if (index == draggingIndex) 1f else 0f)
+                                .graphicsLayer { translationX = animatedOffset }
+                                .pointerInput(appKey) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { draggingIndex = latestIndex },
+                                        onDragEnd = {
+                                            val fromIndex = draggingIndex
+                                            val appsList = latestApps
+                                            if (fromIndex in appsList.indices) {
+                                                val targetIndex = (fromIndex + (dragOffset / latestItemWidth).roundToInt())
+                                                    .coerceIn(0, appsList.lastIndex)
+                                                if (targetIndex != fromIndex) {
+                                                    val newList = appsList.toMutableList()
+                                                    val item = newList.removeAt(fromIndex)
+                                                    newList.add(targetIndex, item)
+                                                    currentApps = newList
+                                                    onOrderChanged(newList)
+                                                    repository.updateDockOrderByIds(newList.map { repository.getAppUniqueId(it) })
+                                                }
+                                            }
+                                            draggingIndex = -1
+                                            dragOffset = 0f
+                                        },
+                                        onDragCancel = {
+                                            draggingIndex = -1
+                                            dragOffset = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffset += dragAmount.x
+                                        }
+                                    )
+                                },
+                            onAppClick = onAppClick,
+                            onAppLongClick = onAppLongClick
+                        )
+                    }
                 }
             }
         } else {
@@ -218,67 +228,77 @@ fun DockBar(
                 horizontalAlignment = if (dockAlignment == "right") Alignment.End else Alignment.Start
             ) {
                 currentApps.forEachIndexed { index, app ->
-                    val itemHeight = with(density) { (iconSize.dp + spacing.dp).toPx() }
-                    
-                    val animatedOffset by animateFloatAsState(
-                        targetValue = when {
-                            draggingIndex == -1 -> 0f
-                            index == draggingIndex -> dragOffset
-                            else -> {
-                                val targetShift = (dragOffset / itemHeight).roundToInt()
-                                when {
-                                    targetShift > 0 && index > draggingIndex && index <= draggingIndex + targetShift -> -itemHeight
-                                    targetShift < 0 && index < draggingIndex && index >= draggingIndex + targetShift -> itemHeight
-                                    else -> 0f
-                                }
-                            }
-                        },
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "reorder_vertical"
-                    )
+                    val appKey = repository.getAppUniqueId(app)
+                    key(appKey) {
+                        val itemHeight = with(density) { (iconSize.dp + spacing.dp).toPx() }.coerceAtLeast(1f)
+                        val latestIndex by rememberUpdatedState(index)
+                        val latestItemHeight by rememberUpdatedState(itemHeight)
+                        val latestApps by rememberUpdatedState(currentApps)
 
-                    DockItem(
-                        app = app,
-                        iconSize = iconSize,
-                        textColor = Color(textColor),
-                        textSize = dockTextSize,
-                        fontFamily = dockFontFamily,
-                        displayMode = displayMode,
-                        isHorizontal = false,
-                        dockAlignment = dockAlignment,
-                        modifier = Modifier
-                            .zIndex(if (index == draggingIndex) 1f else 0f)
-                            .graphicsLayer { translationY = animatedOffset }
-                            .pointerInput(Unit) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { draggingIndex = index },
-                                    onDragEnd = {
-                                        val targetIndex = (draggingIndex + (dragOffset / itemHeight).roundToInt())
-                                            .coerceIn(0, currentApps.size - 1)
-                                        if (targetIndex != draggingIndex) {
-                                            val newList = currentApps.toMutableList()
-                                            val item = newList.removeAt(draggingIndex)
-                                            newList.add(targetIndex, item)
-                                            currentApps = newList
-                                            onOrderChanged(newList)
-                                            repository.updateDockOrderByIds(newList.map { repository.getAppUniqueId(it) })
-                                        }
-                                        draggingIndex = -1
-                                        dragOffset = 0f
-                                    },
-                                    onDragCancel = {
-                                        draggingIndex = -1
-                                        dragOffset = 0f
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        dragOffset += dragAmount.y
+                        val animatedOffset by animateFloatAsState(
+                            targetValue = when {
+                                draggingIndex == -1 -> 0f
+                                index == draggingIndex -> dragOffset
+                                else -> {
+                                    val targetShift = (dragOffset / itemHeight).roundToInt()
+                                    when {
+                                        targetShift > 0 && index > draggingIndex && index <= draggingIndex + targetShift -> -itemHeight
+                                        targetShift < 0 && index < draggingIndex && index >= draggingIndex + targetShift -> itemHeight
+                                        else -> 0f
                                     }
-                                )
+                                }
                             },
-                        onAppClick = onAppClick,
-                        onAppLongClick = onAppLongClick
-                    )
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "reorder_vertical"
+                        )
+
+                        DockItem(
+                            app = app,
+                            iconSize = iconSize,
+                            textColor = Color(textColor),
+                            textSize = dockTextSize,
+                            fontFamily = dockFontFamily,
+                            displayMode = displayMode,
+                            isHorizontal = false,
+                            dockAlignment = dockAlignment,
+                            modifier = Modifier
+                                .zIndex(if (index == draggingIndex) 1f else 0f)
+                                .graphicsLayer { translationY = animatedOffset }
+                                .pointerInput(appKey) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { draggingIndex = latestIndex },
+                                        onDragEnd = {
+                                            val fromIndex = draggingIndex
+                                            val appsList = latestApps
+                                            if (fromIndex in appsList.indices) {
+                                                val targetIndex = (fromIndex + (dragOffset / latestItemHeight).roundToInt())
+                                                    .coerceIn(0, appsList.lastIndex)
+                                                if (targetIndex != fromIndex) {
+                                                    val newList = appsList.toMutableList()
+                                                    val item = newList.removeAt(fromIndex)
+                                                    newList.add(targetIndex, item)
+                                                    currentApps = newList
+                                                    onOrderChanged(newList)
+                                                    repository.updateDockOrderByIds(newList.map { repository.getAppUniqueId(it) })
+                                                }
+                                            }
+                                            draggingIndex = -1
+                                            dragOffset = 0f
+                                        },
+                                        onDragCancel = {
+                                            draggingIndex = -1
+                                            dragOffset = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffset += dragAmount.y
+                                        }
+                                    )
+                                },
+                            onAppClick = onAppClick,
+                            onAppLongClick = onAppLongClick
+                        )
+                    }
                 }
             }
         }

@@ -378,7 +378,7 @@ class TopPagesManager(
             setShowRingNumbers(prefs.getBoolean("clock_show_ring_nums$suffix", true))
             setClockScale(prefs.getFloat("clock_scale$suffix", 1.0f))
             setPillAngle(prefs.getFloat("clock_pill_angle$suffix", 0f))
-            setHorizontalOffset(prefs.getFloat("clock_horizontal$suffix", -1f))
+            setHorizontalOffset(prefs.getFloat("clock_horizontal$suffix", 0f))
             setVerticalOffset(prefs.getFloat("clock_vertical$suffix", 0f))
             
             setDateTextSize(prefs.getFloat("clock_date_size$suffix", 34f))

@@ -86,6 +86,7 @@ class HomeFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        if (::topSectionController.isInitialized) topSectionController.cleanup()
         unregisterReceivers()
         _binding = null
     }

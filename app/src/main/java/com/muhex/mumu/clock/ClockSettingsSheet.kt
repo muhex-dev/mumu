@@ -63,11 +63,15 @@ fun ClockSettingsSheet(
     val offset = remember { Animatable(screenHeightPx) }
     val scope = rememberCoroutineScope()
 
+    var wasVisible by remember { mutableStateOf(false) }
+
     LaunchedEffect(isVisible) {
         if (isVisible) {
+            wasVisible = true
             offset.animateTo(screenHeightPx * 0.05f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow))
-        } else {
+        } else if (wasVisible) {
             offset.animateTo(screenHeightPx, tween(400, easing = FastOutSlowInEasing))
+            wasVisible = false
             onDismissFinished()
         }
     }
@@ -186,18 +190,18 @@ private fun ClockSettingsContent(prefs: SharedPreferences, contentColor: Color, 
                     SliderSettingFloat("Horizontal Offset", prefs.getFloat("clock_horizontal", 0f), -screenWidth..screenWidth, contentColor) { prefs.edit().putFloat("clock_horizontal", it).apply() }
                     SliderSettingFloat("Vertical Offset", prefs.getFloat("clock_vertical", 0f), -screenHeight..screenHeight, contentColor) { prefs.edit().putFloat("clock_vertical", it).apply() }
                     
-                    Divider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
 
                     SliderSettingFloat("Date Horizontal Offset", prefs.getFloat("clock_date_horizontal", 0f), -screenWidth..screenWidth, contentColor) { prefs.edit().putFloat("clock_date_horizontal", it).apply() }
                     SliderSettingFloat("Date Vertical Offset", prefs.getFloat("clock_date_vertical", 0f), -screenHeight..screenHeight, contentColor) { prefs.edit().putFloat("clock_date_vertical", it).apply() }
 
                     if (isRotating) {
-                        Divider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
+                        HorizontalDivider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
                         SliderSettingFloat("Ring Thickness", prefs.getFloat("clock_ring_thickness", 3f), 1f..20f, contentColor) { prefs.edit().putFloat("clock_ring_thickness", it).apply() }
                         SliderSettingFloat("Pill Thickness", prefs.getFloat("clock_pill_thickness", 2f), 1f..20f, contentColor) { prefs.edit().putFloat("clock_pill_thickness", it).apply() }
                     }
                     
-                    Divider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = contentColor.copy(alpha = 0.1f))
                     
                     SliderSettingFloat("Hour Font Size", prefs.getFloat("clock_hour_size", 120f), 20f..500f, contentColor) { prefs.edit().putFloat("clock_hour_size", it).apply() }
                     SliderSettingFloat("Date Font Size", prefs.getFloat("clock_date_size", 34f), 10f..200f, contentColor) { prefs.edit().putFloat("clock_date_size", it).apply() }

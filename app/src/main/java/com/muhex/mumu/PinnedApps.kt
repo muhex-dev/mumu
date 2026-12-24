@@ -145,6 +145,10 @@ fun PinnedApps(
     }
 
     var currentList by remember(apps) { mutableStateOf(apps) }
+    val resolvedFontFamily = remember(fontFamilyName) {
+        FontFamily(FontManager.resolveTypeface(fontFamilyName, android.graphics.Typeface.NORMAL))
+    }
+    val safeVisibleCount = visibleCount.coerceAtLeast(1)
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -152,12 +156,12 @@ fun PinnedApps(
     ) {
         currentList.asReversed().forEachIndexed { index, app ->
             val stackIndex = (currentList.size - 1) - index
-            key(app.packageName + app.label) {
+            key(repository.getAppUniqueId(app)) {
                 NowAppCard(
                     app = app,
                     stackIndex = stackIndex,
                     totalCount = currentList.size,
-                    visibleCount = visibleCount,
+                    visibleCount = safeVisibleCount,
                     cardWidth = cardWidth,
                     cardHeight = cardHeight,
                     cardBgColor = Color(cardBgColorInt).copy(alpha = opacity),
@@ -167,12 +171,13 @@ fun PinnedApps(
                     cornerRadius = cornerRadius,
                     iconSize = iconSize,
                     textSize = nowAppsTextSize,
-                    fontFamily = FontFamily(FontManager.resolveTypeface(fontFamilyName, android.graphics.Typeface.NORMAL)),
+                    fontFamily = resolvedFontFamily,
                     isEditMode = isEditMode,
                     // Pass individual offsets to the card
                     horizontalOffset = horizontalOffset,
                     verticalOffset = verticalOffset,
                     onRotate = {
+                        if (currentList.size <= 1) return@NowAppCard
                         val newList = currentList.toMutableList()
                         val first = newList.removeAt(0)
                         newList.add(first)
@@ -217,7 +222,8 @@ fun NowAppCard(
     val swipeOffset = remember { Animatable(0f) }   
     val rotationZ = remember { Animatable(0f) }     
 
-    val visualStackIndex = stackIndex.coerceAtMost(visibleCount - 1)
+    val safeVisibleCount = visibleCount.coerceAtLeast(1)
+    val visualStackIndex = stackIndex.coerceAtMost(safeVisibleCount - 1)
     val targetScale = 1f - (visualStackIndex * NowAppsConfig.SCALE_STEP)
     
     // PEEK LOGIC: Back cards are offset by 20% of the card height
@@ -230,13 +236,18 @@ fun NowAppCard(
 
     // Depth effect: background cards are solid but slightly dimmed for depth
     val dimFactor = if (stackIndex == 0) 1.0f else 0.95f
-    val targetAlpha = if (stackIndex < visibleCount) 1.0f else 0f
+    val targetAlpha = if (stackIndex < safeVisibleCount) 1.0f else 0f
 
     val animatedScale by animateFloatAsState(targetScale, NowAppsConfig.SETTLE_SPRING, label = "scale")
     val animatedStackY by animateFloatAsState(targetYPx, NowAppsConfig.SETTLE_SPRING, label = "stackY")
     val animatedAlpha by animateFloatAsState(targetAlpha, NowAppsConfig.SETTLE_SPRING, label = "alpha")
 
     val swipeThresholdPx = with(density) { -60.dp.toPx() }
+    val latestTotalCount by rememberUpdatedState(totalCount)
+    val latestVisibleCount by rememberUpdatedState(safeVisibleCount)
+    val latestPeekAmountDp by rememberUpdatedState(peekAmountDp)
+    val latestSwipeThresholdPx by rememberUpdatedState(swipeThresholdPx)
+    val latestOnRotate by rememberUpdatedState(onRotate)
     val cardShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius.dp) }
     val isTopCard = stackIndex == 0
 
@@ -266,19 +277,18 @@ fun NowAppCard(
                 if (!isTopCard || isEditMode) return@pointerInput
                 detectDragGestures(
                     onDragEnd = {
-                        if (swipeOffset.value < swipeThresholdPx) {
+                        if (swipeOffset.value < latestSwipeThresholdPx && latestTotalCount > 1) {
                             scope.launch {
                                 // 1. Calculate jump to back of visible stack
-                                val backIndex = (totalCount - 1).coerceAtMost(visibleCount - 1)
-                                val nextStackY = with(density) { (backIndex * peekAmountDp).dp.toPx() }
-                                val jumpDistance = nextStackY - 0f 
+                                val backIndex = (latestTotalCount - 1).coerceAtMost(latestVisibleCount - 1)
+                                val nextStackY = with(density) { (backIndex * latestPeekAmountDp).dp.toPx() }
 
                                 // 2. Perform rotation
-                                onRotate() 
-                                
+                                latestOnRotate()
+
                                 // 3. Instant compensation to maintain visual continuity
-                                swipeOffset.snapTo(swipeOffset.value - jumpDistance)
-                                
+                                swipeOffset.snapTo(swipeOffset.value - nextStackY)
+
                                 // 4. Smooth settling spring
                                 launch { rotationZ.animateTo(0f, NowAppsConfig.SETTLE_SPRING) }
                                 swipeOffset.animateTo(0f, NowAppsConfig.SETTLE_SPRING)

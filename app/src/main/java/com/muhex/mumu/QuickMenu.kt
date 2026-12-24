@@ -127,11 +127,16 @@ fun QuickMenu(
                 }
                 .pointerInput(Unit) {
                     var totalDrag = 0f
+                    var dismissed = false
                     detectVerticalDragGestures(
-                        onDragStart = { totalDrag = 0f },
+                        onDragStart = {
+                            totalDrag = 0f
+                            dismissed = false
+                        },
                         onVerticalDrag = { _, dragAmount ->
                             totalDrag += dragAmount
-                            if (Math.abs(totalDrag) > 150) { // Threshold for swipe dismissal
+                            if (!dismissed && Math.abs(totalDrag) > 150) { // Threshold for swipe dismissal
+                                dismissed = true
                                 onAction(QuickMenuAction.Dismiss)
                             }
                         }

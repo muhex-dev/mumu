@@ -178,7 +178,9 @@ object AppMenuHelper {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             handleLockAction(activity, app, uniqueId, isLocked) {
                 onPinnedChanged()
-                dialog.dismiss()
+                if (!activity.isFinishing && !activity.isDestroyed && dialog.isShowing) {
+                    dialog.dismiss()
+                }
             }
         }
 
@@ -192,8 +194,13 @@ object AppMenuHelper {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             val intent = Intent(Intent.ACTION_DELETE).apply {
                 data = Uri.parse("package:${app.packageName}")
+                putExtra(Intent.EXTRA_USER, app.userHandle)
             }
-            activity.startActivity(intent)
+            try {
+                activity.startActivity(intent)
+            } catch (_: Exception) {
+                Toast.makeText(activity, "Cannot uninstall app", Toast.LENGTH_SHORT).show()
+            }
             dialog.dismiss()
         }
     }
@@ -230,6 +237,7 @@ object AppMenuHelper {
 
     private fun setupMenuPosition(dialog: Dialog, anchor: View) {
         dialog.window?.let { window ->
+            val density = anchor.resources.displayMetrics.density
             val lp = window.attributes
             val location = IntArray(2)
             anchor.getLocationOnScreen(location)
@@ -237,11 +245,12 @@ object AppMenuHelper {
             lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             lp.x = 0
 
-            val menuHeightEstimate = 500
-            val gap = 40
+            val menuHeightEstimate = (180 * density).toInt()
+            val gap = (12 * density).toInt()
+            val topMargin = (36 * density).toInt()
             lp.y = location[1] - (menuHeightEstimate + gap)
 
-            if (lp.y < 100) {
+            if (lp.y < topMargin) {
                 lp.y = location[1] + anchor.height + gap
             }
 

@@ -49,7 +49,7 @@ fun UnifiedSettingsSheet(
     onDismissFinished: () -> Unit = {}
 )  {
     val isDark = isSystemInDarkTheme()
-    var sheetOpacity by remember { mutableFloatStateOf(1.0f) }
+    var sheetOpacity by remember { mutableFloatStateOf(prefs.getFloat("sheet_transparency", 1.0f)) }
     val backgroundColor = (if (isDark) Color.Black else Color.White).copy(alpha = sheetOpacity)
     val contentColor = if (isDark) Color.White else Color.Black
     val accentColor = contentColor
@@ -183,15 +183,17 @@ fun UnifiedSettingsSheet(
                 if (gesturesEnabled) tabs.add("Gestures" to Icons.Default.TouchApp)
                 if (quotesEnabled) tabs.add("Quotes" to Icons.Default.FormatQuote)
 
+                val safeSelectedTab = selectedTab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+
                 ScrollableTabRow(
-                    selectedTabIndex = selectedTab,
+                    selectedTabIndex = safeSelectedTab,
                     containerColor = Color.Transparent,
                     edgePadding = 24.dp,
                     indicator = { tabPositions ->
-                        if (selectedTab < tabPositions.size) {
+                        if (safeSelectedTab < tabPositions.size) {
                             Box(
                                 Modifier
-                                    .tabIndicatorOffset(tabPositions[selectedTab])
+                                    .tabIndicatorOffset(tabPositions[safeSelectedTab])
                                     .height(2.dp)
                                     .padding(horizontal = 12.dp)
                                     .clip(CircleShape)
@@ -203,7 +205,7 @@ fun UnifiedSettingsSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     tabs.forEachIndexed { index, (title, icon) ->
-                        val selected = selectedTab == index
+                        val selected = safeSelectedTab == index
                         val color = if (selected) accentColor else subTextColor
 
                         Tab(
@@ -239,7 +241,7 @@ fun UnifiedSettingsSheet(
                 Spacer(Modifier.height(16.dp))
 
                 Box(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                    val currentTabTitle = tabs.getOrNull(selectedTab)?.first
+                    val currentTabTitle = tabs.getOrNull(safeSelectedTab)?.first
                     when (currentTabTitle) {
                         "Layouts"  -> LayoutsTab(prefs, contentColor)
                         "Widgets"  -> WidgetsTab(

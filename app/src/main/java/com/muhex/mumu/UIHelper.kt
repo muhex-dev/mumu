@@ -2,18 +2,14 @@ package com.muhex.mumu
 
 import android.view.View
 import android.widget.TextView
-import java.util.Locale
 
 object UIHelper {
-
-    private var currentBatteryPercent: Int = -1
 
     fun syncClockWithBattery(view: View, prefs: android.content.SharedPreferences) {
         // No-op for current clock styles
     }
 
     fun updateBatteryUI(pages: List<View>, percent: Int) {
-        currentBatteryPercent = percent
         pages.forEach { page ->
             val batteryText = page.findViewById<TextView>(R.id.batteryText)
             batteryText?.let {
@@ -26,8 +22,6 @@ object UIHelper {
                     it.text = "$percent%"
                 }
             }
-
-            updateInspirationalQuote(page)
         }
     }
 

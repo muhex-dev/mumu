@@ -82,6 +82,8 @@ class TopSectionController(
     fun switchToClockMode(animate: Boolean = true) {
         WidgetSlotModel.saveTopMode(context, WidgetSlotModel.MODE_CLOCK)
         exitPositioning(save = false)
+        binding.topContainer.animate().cancel()
+        binding.widgetStackCompose.animate().cancel()
         if (animate) {
             binding.widgetStackCompose.animate().alpha(0f).setDuration(200)
                 .withEndAction {
@@ -100,6 +102,9 @@ class TopSectionController(
         WidgetSlotModel.saveTopMode(context, WidgetSlotModel.MODE_WIDGETS)
         exitPositioning(save = false)
         renderWidgetStack()
+        attachSizeObserver()
+        binding.topContainer.animate().cancel()
+        binding.widgetStackCompose.animate().cancel()
         if (animate) {
             binding.topContainer.animate().alpha(0f).setDuration(200)
                 .withEndAction {
@@ -174,10 +179,14 @@ class TopSectionController(
         }, 280)
     }
 
+    private var sizeLayoutListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
+
     private fun initPositioningState() {
         val screenH = binding.root.height.toFloat()
         if (screenH <= 0f) {
-            binding.root.post { initPositioningState() }
+            if (binding.root.isAttachedToWindow) {
+                binding.root.post { initPositioningState() }
+            }
             return
         }
         val topMargin = (binding.topSectionWrapper.layoutParams as ConstraintLayout.LayoutParams).topMargin.toFloat()
@@ -223,9 +232,10 @@ class TopSectionController(
         val bottomLimitPx = guideParams.guidePercent * screenH
         // Minimum section height: 30% of screen
         val minHeightPx = screenH * 0.3f
+        val maxTopMargin = (bottomLimitPx - minHeightPx).toInt().coerceAtLeast(0)
 
         val newMargin = (params.topMargin + deltaYPx.toInt())
-            .coerceIn(0, (bottomLimitPx - minHeightPx).toInt())
+            .coerceIn(0, maxTopMargin)
             
         params.topMargin = newMargin
         binding.topSectionWrapper.layoutParams = params
@@ -292,8 +302,9 @@ class TopSectionController(
     private fun applyTopMargin() {
         val screenH = binding.root.height.toFloat()
         if (screenH <= 0f) {
-            // If screen height not yet available, post it
-            binding.root.post { applyTopMargin() }
+            if (binding.root.isAttachedToWindow) {
+                binding.root.post { applyTopMargin() }
+            }
             return
         }
         val topPercent  = WidgetSlotModel.loadTopPercent(context)
@@ -341,14 +352,25 @@ class TopSectionController(
     }
 
     private fun attachSizeObserver() {
-        binding.widgetStackCompose.viewTreeObserver.addOnGlobalLayoutListener {
+        if (sizeLayoutListener != null) return
+        val listener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
             val w = binding.widgetStackCompose.width
             val h = binding.widgetStackCompose.height
-            if (w != containerWidthPx || h != containerHeightPx) {
+            if (w > 0 && h > 0 && (w != containerWidthPx || h != containerHeightPx)) {
                 containerWidthPx  = w
                 containerHeightPx = h
                 widgetHostManager.updateAllWidgetSizes(w, h)
             }
         }
+        sizeLayoutListener = listener
+        binding.widgetStackCompose.viewTreeObserver.addOnGlobalLayoutListener(listener)
+    }
+
+    fun cleanup() {
+        sizeLayoutListener?.let { listener ->
+            val vto = binding.widgetStackCompose.viewTreeObserver
+            if (vto.isAlive) vto.removeOnGlobalLayoutListener(listener)
+        }
+        sizeLayoutListener = null
     }
 }

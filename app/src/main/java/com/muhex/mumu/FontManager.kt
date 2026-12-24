@@ -491,22 +491,35 @@ object FontManager {
      * Imports a font from a Uri (e.g., from a file picker) into internal storage.
      */
     fun importFont(context: Context, uri: Uri): File? {
+        var destFile: File? = null
         return try {
             val (safeName, _) = getSafeFileName(context, uri)
             val dir = File(context.filesDir, USER_FONTS_DIR)
             if (!dir.exists()) dir.mkdirs()
-            val destFile = File(dir, safeName)
+            val target = File(dir, safeName)
+            destFile = target
 
             context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(destFile).use { output ->
+                FileOutputStream(target).use { output ->
                     input.copyTo(output)
                 }
             }
-            if (destFile.exists() && destFile.length() > 0) {
-                clearCache()
-                destFile
-            } else null
+            if (target.exists() && target.length() > 0) {
+                // Validate that Android can parse the imported file as a real typeface.
+                val parsed = Typeface.createFromFile(target)
+                if (parsed != null) {
+                    clearCache()
+                    target
+                } else {
+                    target.delete()
+                    null
+                }
+            } else {
+                target.delete()
+                null
+            }
         } catch (e: Exception) {
+            destFile?.delete()
             Log.e(TAG, "Import failed", e)
             null
         }
@@ -546,7 +559,7 @@ object FontManager {
                 context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) {
                         val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                        if (index != -1) displayName = cursor.getString(index)
+                        if (index != -1) displayName = cursor.getString(index).orEmpty()
                     }
                 }
             } catch (e: Exception) {

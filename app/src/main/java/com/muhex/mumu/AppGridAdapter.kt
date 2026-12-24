@@ -75,8 +75,13 @@ class AppGridAdapter(
             if (nameView?.text != app.label) {
                 nameView?.text = app.label
             }
-            if (nameView?.textSize != labelSizeSp) {
-                nameView?.textSize = labelSizeSp
+            val targetTextSizePx = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP,
+                labelSizeSp,
+                activity.resources.displayMetrics
+            )
+            if (nameView != null && kotlin.math.abs(nameView.textSize - targetTextSizePx) > 0.5f) {
+                nameView.textSize = labelSizeSp
             }
             
             // Load icon lazily using Coil
@@ -147,7 +152,9 @@ class AppGridAdapter(
 
     class AppDiffCallback : DiffUtil.ItemCallback<AppModel>() {
         override fun areItemsTheSame(oldItem: AppModel, newItem: AppModel): Boolean =
-            oldItem.packageName == newItem.packageName && oldItem.userHandle == newItem.userHandle
+            oldItem.packageName == newItem.packageName &&
+                oldItem.className == newItem.className &&
+                oldItem.userHandle == newItem.userHandle
 
         override fun areContentsTheSame(oldItem: AppModel, newItem: AppModel): Boolean =
             oldItem.label == newItem.label && oldItem.lastUpdated == newItem.lastUpdated

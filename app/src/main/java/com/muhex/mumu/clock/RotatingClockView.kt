@@ -44,7 +44,7 @@ class RotatingClockView @JvmOverloads constructor(
     private var dateTypeface = FontManager.resolveTypeface(_dateFontFamily, _fontStyle)
 
     private var _verticalOffset = 0f
-    private var _horizontalOffset = -1f
+    private var _horizontalOffset = 0f
     private var _dateVerticalOffset = 0f
     private var _dateHorizontalOffset = 0f
     private var _clockScale = 1.0f
@@ -208,7 +208,7 @@ class RotatingClockView @JvmOverloads constructor(
     private fun updateDimensions() {
         if (width <= 0 || height <= 0) return
         
-        centerX = if (_horizontalOffset < 0) width / 2f else _horizontalOffset
+        centerX = (width / 2f) + _horizontalOffset
         centerY = (height / 2f) + _verticalOffset
         minuteRadius = width * 0.22f
         secondRadius = width * 0.34f
@@ -217,7 +217,7 @@ class RotatingClockView @JvmOverloads constructor(
         if (auraRadius > 0) {
             paints.aura.shader = RadialGradient(
                 centerX, centerY, auraRadius,
-                intArrayOf(applyAlpha(_ringColor, 25), Color.TRANSPARENT),
+                intArrayOf(applyAlpha(_auraColor, 25), Color.TRANSPARENT),
                 null, Shader.TileMode.CLAMP
             )
         }
@@ -233,7 +233,7 @@ class RotatingClockView @JvmOverloads constructor(
         calendar.timeInMillis = System.currentTimeMillis()
         
         // Dynamic re-centering for preview/offset updates
-        centerX = if (_horizontalOffset < 0) width / 2f else _horizontalOffset
+        centerX = (width / 2f) + _horizontalOffset
         centerY = (height / 2f) + _verticalOffset
 
         if (_showClock) drawAura(canvas)
@@ -408,20 +408,19 @@ class RotatingClockView @JvmOverloads constructor(
     }
 
     // --- Public Configuration APIs ---
-    fun setClockColor(color: Int) { 
+    fun setClockColor(color: Int) {
         _clockColor = color
         paints.hour.color = color
         paints.pillText.color = color
-        paints.ringNum.color = color
         updateDimensions()
-        invalidate() 
+        invalidate()
     }
-    
-    fun setRingColor(color: Int) { 
+
+    fun setRingColor(color: Int) {
         _ringColor = color
         paints.ringLine.color = color
         paints.pillStroke.color = color
-        invalidate() 
+        invalidate()
     }
 
     fun setRingNumberColor(color: Int) {
@@ -433,6 +432,7 @@ class RotatingClockView @JvmOverloads constructor(
     fun setAuraColor(color: Int) {
         _auraColor = color
         paints.aura.color = color
+        updateDimensions()
         invalidate()
     }
 
