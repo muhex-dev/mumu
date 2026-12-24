@@ -5,8 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
-import android.os.Build
 import android.util.Log
+import androidx.core.content.IntentCompat
 
 /**
  * WidgetPinReceiver handles requests from other apps to "Pin" a widget to the home screen.
@@ -17,16 +17,16 @@ class WidgetPinReceiver : BroadcastReceiver() {
         val action = intent.action
         Log.d("WidgetPinReceiver", "onReceive: action=$action")
 
-        // Handle the modern PinItemRequest (Android 8.0+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val pinItemRequest = intent.getParcelableExtra<LauncherApps.PinItemRequest>(
-                LauncherApps.EXTRA_PIN_ITEM_REQUEST
-            )
-            if (pinItemRequest != null && pinItemRequest.isValid) {
-                if (pinItemRequest.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET) {
-                    handleWidgetPinRequest(context, pinItemRequest)
-                    return
-                }
+        // Handle the modern PinItemRequest (minSdk is 26 / Android 8.0)
+        val pinItemRequest = IntentCompat.getParcelableExtra(
+            intent,
+            LauncherApps.EXTRA_PIN_ITEM_REQUEST,
+            LauncherApps.PinItemRequest::class.java
+        )
+        if (pinItemRequest != null && pinItemRequest.isValid) {
+            if (pinItemRequest.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET) {
+                handleWidgetPinRequest(context, pinItemRequest)
+                return
             }
         }
 

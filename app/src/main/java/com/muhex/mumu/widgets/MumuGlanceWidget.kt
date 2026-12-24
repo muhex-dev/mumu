@@ -1,9 +1,6 @@
 package com.muhex.mumu.widgets
 
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -27,14 +24,13 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
-import androidx.glance.text.FontFamily
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import androidx.glance.ColorFilter
-import androidx.glance.GlanceTheme
 import com.muhex.mumu.MainActivity
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -45,12 +41,12 @@ class MumuGlanceWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            MumuWidgetContent(context)
+            MumuWidgetContent()
         }
     }
 
     @Composable
-    private fun MumuWidgetContent(context: Context) {
+    private fun MumuWidgetContent() {
         val currentTime = SimpleDateFormat("h mm a", Locale.getDefault()).format(Date()).lowercase()
         val calendar = Calendar.getInstance()
         val dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH)
@@ -111,8 +107,7 @@ class MumuGlanceWidget : GlanceAppWidget() {
                     style = TextStyle(
                         color = ColorProvider(Color.White),
                         fontSize = 46.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily("adil_regula")
+                        fontWeight = FontWeight.Bold
                     )
                 )
                 
@@ -126,8 +121,7 @@ class MumuGlanceWidget : GlanceAppWidget() {
                         style = TextStyle(
                             color = ColorProvider(Color.Black),
                             fontSize = 46.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily("adil_regula")
+                            fontWeight = FontWeight.Bold
                         )
                     )
                 }
@@ -137,8 +131,7 @@ class MumuGlanceWidget : GlanceAppWidget() {
                     style = TextStyle(
                         color = ColorProvider(Color.White),
                         fontSize = 46.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily("adil_regula")
+                        fontWeight = FontWeight.Bold
                     )
                 )
             }
@@ -161,17 +154,13 @@ class MumuGlanceWidget : GlanceAppWidget() {
         }
     }
 
-    private fun getBatteryLevel(context: Context): Int {
-        val batteryStatus: Intent? = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level: Int = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale: Int = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        return if (level != -1 && scale != -1) (level * 100 / scale.toFloat()).toInt() else 0
-    }
-
     companion object {
+        private val updateScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
         fun forceUpdateAll(context: Context) {
-            MainScope().launch {
-                MumuGlanceWidget().updateAll(context)
+            val appContext = context.applicationContext
+            updateScope.launch {
+                MumuGlanceWidget().updateAll(appContext)
             }
         }
     }

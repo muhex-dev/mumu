@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -25,7 +26,6 @@ class WidgetPickerActivity : AppCompatActivity() {
     private val appWidgetManager by lazy { AppWidgetManager.getInstance(this) }
 
     private var pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private var pendingProvider: ComponentName? = null
 
     // Compose State
     private var allProviders by mutableStateOf<List<AppWidgetProviderInfo>>(emptyList())
@@ -51,6 +51,12 @@ class WidgetPickerActivity : AppCompatActivity() {
         restoreState(savedInstanceState)
         loadProviders()
 
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                cancelAndFinish()
+            }
+        })
+
         setContent {
             WidgetPickerScreen(
                 providers = allProviders,
@@ -65,7 +71,6 @@ class WidgetPickerActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_PENDING_ID, pendingWidgetId)
-        outState.putParcelable(KEY_PENDING_PROVIDER, pendingProvider)
     }
     // endregion
 
@@ -73,7 +78,6 @@ class WidgetPickerActivity : AppCompatActivity() {
     private fun restoreState(savedInstanceState: Bundle?) {
         pendingWidgetId = savedInstanceState?.getInt(KEY_PENDING_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        pendingProvider = savedInstanceState?.getParcelable(KEY_PENDING_PROVIDER)
     }
 
     private fun loadProviders() {
@@ -91,8 +95,8 @@ class WidgetPickerActivity : AppCompatActivity() {
 
     // region Widget Selection Flow
     private fun selectWidget(info: AppWidgetProviderInfo) {
+        cleanupPendingWidget(pendingWidgetId)
         pendingWidgetId = widgetHostManager.allocateWidgetId()
-        pendingProvider = info.provider
 
         Log.d(TAG, "Selecting widget: ${info.provider.flattenToShortString()} | ID: $pendingWidgetId")
 
@@ -119,8 +123,12 @@ class WidgetPickerActivity : AppCompatActivity() {
             Log.e(TAG, "Bind launch failed: ${e.message}")
             // Fallback: check if it bound anyway
             val info = appWidgetManager.getAppWidgetInfo(widgetId)
-            if (info != null) launchConfigureStep(widgetId, info)
-            else handleError("Could not bind widget")
+            if (info != null) {
+                launchConfigureStep(widgetId, info)
+            } else {
+                cleanupPendingWidget(widgetId)
+                handleError("Could not bind widget")
+            }
         }
     }
 
@@ -203,7 +211,6 @@ class WidgetPickerActivity : AppCompatActivity() {
 
     private fun clearPendingState() {
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-        pendingProvider = null
     }
 
     private fun cancelAndFinish() {
@@ -218,6 +225,5 @@ class WidgetPickerActivity : AppCompatActivity() {
         const val EXTRA_WIDGET_ID = "extra_widget_id"
         const val ACTION_WIDGET_ADDED = "com.muhex.mumu.WIDGET_ADDED"
         private const val KEY_PENDING_ID = "pending_widget_id"
-        private const val KEY_PENDING_PROVIDER = "pending_provider"
     }
 }
