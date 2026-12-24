@@ -80,6 +80,10 @@ class RotatingClockView @JvmOverloads constructor(
     
     private val dayFormat = SimpleDateFormat("EEEE", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("dd MMMM", Locale.getDefault())
+    private val twoDigits = Array(60) { String.format(Locale.US, "%02d", it) }
+    private var lastDateKey = -1
+    private var cachedDayStr = ""
+    private var cachedDateStr = ""
 
     private var centerX = 0f
     private var centerY = 0f
@@ -192,7 +196,17 @@ class RotatingClockView @JvmOverloads constructor(
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        if (visibility == VISIBLE) {
+        if (visibility == VISIBLE && windowVisibility == VISIBLE) {
+            mainHandler.removeCallbacks(updateRunnable)
+            mainHandler.post(updateRunnable)
+        } else {
+            mainHandler.removeCallbacks(updateRunnable)
+        }
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE && isShown) {
             mainHandler.removeCallbacks(updateRunnable)
             mainHandler.post(updateRunnable)
         } else {
@@ -288,7 +302,7 @@ class RotatingClockView @JvmOverloads constructor(
         if (_showCenterDisc) {
             canvas.drawCircle(centerX, centerY, minuteRadius * 0.7f, paints.centerDisc)
         }
-        val hourText = String.format("%02d", if (hours == 0) 12 else hours)
+        val hourText = twoDigits[if (hours == 0) 12 else hours]
         val hourYOffset = (paints.hour.descent() + paints.hour.ascent()) / 2f
         canvas.drawText(hourText, centerX, centerY - hourYOffset, paints.hour)
 
@@ -320,7 +334,7 @@ class RotatingClockView @JvmOverloads constructor(
         val mTextX = centerX + minuteRadius + 45f
         canvas.translate(mTextX, centerY)
         canvas.rotate(-_pillAngle)
-        canvas.drawText(String.format("%02d", minutes), 0f, -textYOffset, paints.pillText)
+        canvas.drawText(twoDigits[minutes], 0f, -textYOffset, paints.pillText)
         canvas.restore()
 
         if (_showSeconds) {
@@ -328,7 +342,7 @@ class RotatingClockView @JvmOverloads constructor(
             val sTextX = centerX + secondRadius + 45f
             canvas.translate(sTextX, centerY)
             canvas.rotate(-_pillAngle)
-            canvas.drawText(String.format("%02d", seconds), 0f, -textYOffset, paints.pillText)
+            canvas.drawText(twoDigits[seconds], 0f, -textYOffset, paints.pillText)
             canvas.restore()
         }
         
@@ -381,7 +395,7 @@ class RotatingClockView @JvmOverloads constructor(
         
         paints.ringNum.alpha = if (isActive) 255 else 130
         val numOffset = (paints.ringNum.descent() + paints.ringNum.ascent()) / 2f
-        canvas.drawText(String.format("%02d", value), 0f, -numOffset, paints.ringNum)
+        canvas.drawText(twoDigits[value], 0f, -numOffset, paints.ringNum)
         canvas.restore()
     }
 
@@ -390,14 +404,19 @@ class RotatingClockView @JvmOverloads constructor(
         val dateCX = centerX + _dateHorizontalOffset
         val dateCY = centerY + _dateVerticalOffset
 
-        val dayStr = dayFormat.format(calendar.time)
-        val dateStr = dateFormat.format(calendar.time)
+        val dateKey = calendar.get(Calendar.YEAR) * 400 + calendar.get(Calendar.DAY_OF_YEAR)
+        if (dateKey != lastDateKey) {
+            lastDateKey = dateKey
+            val now = calendar.time
+            cachedDayStr = dayFormat.format(now)
+            cachedDateStr = dateFormat.format(now)
+        }
 
         val dayHeight = paints.day.textSize
         val dateHeight = paints.date.textSize
 
-        canvas.drawText(dayStr, dateCX, dateCY - (dayHeight * 0.2f), paints.day)
-        canvas.drawText(dateStr, dateCX, dateCY + (dateHeight * 1.1f), paints.date)
+        canvas.drawText(cachedDayStr, dateCX, dateCY - (dayHeight * 0.2f), paints.day)
+        canvas.drawText(cachedDateStr, dateCX, dateCY + (dateHeight * 1.1f), paints.date)
     }
 
     private fun drawCustomText(canvas: Canvas) {

@@ -8,10 +8,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -164,20 +163,31 @@ fun QuickMenu(
             Spacer(modifier = Modifier.height(8.dp)) // Reduced spacer from 12dp
 
             Row(modifier = Modifier.weight(1f)) {
-                // Left Column: App List
-                Column(
-                    modifier = Modifier
-                        .weight(0.45f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    val sortedApps = apps.sortedBy { it.label.lowercase() }
+                // Left Column: App List (lazy to avoid composing/fetching all icons upfront)
+                val appEntries = remember(apps) {
+                    val sorted = apps.sortedBy { it.label.lowercase() }
                     var lastLetter = ""
-                    sortedApps.forEach { app ->
+                    sorted.map { app ->
                         val currentLetter = app.label.take(1).uppercase()
                         val showLetter = currentLetter != lastLetter
                         lastLetter = currentLetter
-                        AppRealItem(if (showLetter) currentLetter else "", app, contentColor) { 
+                        app to (if (showLetter) currentLetter else "")
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.45f)
+                        .fillMaxHeight()
+                ) {
+                    items(
+                        count = appEntries.size,
+                        key = { idx ->
+                            val app = appEntries[idx].first
+                            "${app.packageName}/${app.className}/${app.userHandle.hashCode()}"
+                        }
+                    ) { idx ->
+                        val (app, headerLetter) = appEntries[idx]
+                        AppRealItem(headerLetter, app, contentColor) {
                             onAppClick(app)
                             onAction(QuickMenuAction.Dismiss)
                         }
@@ -303,7 +313,7 @@ private fun AppRealItem(letter: String, app: AppModel, color: Color, onClick: ()
 @Composable
 private fun RowScope.GridItem(icon: ImageVector, label: String, iconColor: Color, labelColor: Color, onClick: () -> Unit = {}) {
     Column(modifier = Modifier.weight(1f).clickable { onClick() }.padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) { // Reduced padding
-        Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { // Reduced from 32dp
+        Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(labelColor.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) { // Reduced from 32dp
             Icon(icon, label, tint = iconColor, modifier = Modifier.size(18.dp)) // Reduced from 20dp
         }
         Spacer(modifier = Modifier.height(2.dp))

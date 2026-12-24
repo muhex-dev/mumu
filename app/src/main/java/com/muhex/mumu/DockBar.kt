@@ -111,7 +111,9 @@ fun DockBar(
     val isHorizontal = orientation == "horizontal"
     val dockShape = RoundedCornerShape(cornerRadius.dp)
     val dockColor = Color(bgColor).copy(alpha = dockBgAlpha)
-    val dockFontFamily = FontFamily(FontManager.resolveTypeface(fontFamilyName, android.graphics.Typeface.NORMAL))
+    val dockFontFamily = remember(fontFamilyName) {
+        FontFamily(FontManager.resolveTypeface(fontFamilyName, android.graphics.Typeface.NORMAL))
+    }
     val density = LocalDensity.current
 
     Box(

@@ -33,13 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.muhex.mumu.settings.colorPalette
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-private val colorPalette = listOf(
-    Color.White, Color.Black, Color.Gray, Color.Red, Color(0xFFE91E63), Color(0xFF9C27B0), Color(0xFF673AB7), Color(0xFF3F51B5),
-    Color(0xFF2196F3), Color(0xFF03A9F4), Color(0xFF00BCD4), Color(0xFF009688), Color(0xFF4CAF50), Color(0xFF8BC34A), Color(0xFFFFEB3B), Color(0xFFFFC107)
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -439,7 +435,7 @@ private fun SliderSettingFloat(label: String, initialValue: Float, range: Closed
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = color, fontSize = 13.sp)
-            Text("%.1f".format(value), color = color.copy(alpha = 0.6f), fontSize = 11.sp)
+            Text(String.format(java.util.Locale.US, "%.1f", value), color = color.copy(alpha = 0.6f), fontSize = 11.sp)
         }
         Slider(
             value = value,
@@ -459,23 +455,10 @@ private fun SliderSettingFloat(label: String, initialValue: Float, range: Closed
 
 @Composable
 private fun ColorSection(label: String, palette: List<Color>, selectedArgb: Int, onColorSelected: (Color) -> Unit) {
-    var currentSelected by remember(selectedArgb) { mutableIntStateOf(selectedArgb) }
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(label, color = Color.Gray, fontSize = 11.sp)
-        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            palette.take(8).forEach { color ->
-                val isSelected = color.toArgb() == currentSelected
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(color, CircleShape)
-                        .border(2.dp, if (isSelected) Color(0xFF4CAF50) else Color.Transparent, CircleShape)
-                        .clickable {
-                            currentSelected = color.toArgb()
-                            onColorSelected(color)
-                        }
-                )
-            }
-        }
-    }
+    com.muhex.mumu.settings.ColorSection(
+        title = label,
+        colors = palette,
+        selectedColor = selectedArgb,
+        onColorSelected = onColorSelected
+    )
 }

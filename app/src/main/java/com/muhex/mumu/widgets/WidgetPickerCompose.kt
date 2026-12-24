@@ -53,8 +53,9 @@ import kotlinx.coroutines.withContext
 // ── DATA MODELS ──────────────────────────────────────────────────────────────
 
 data class WidgetAppGroup(
+    val packageName: String,
     val appLabel: String,
-    val appIcon: Drawable?,
+    val appIcon: ImageBitmap?,
     val widgets: List<WidgetProviderItem>
 )
 
@@ -126,38 +127,55 @@ fun WidgetPickerScreen(
         }
     }
 
-    val groupedWidgets = remember(providers, searchQuery) {
-        val pm = context.packageManager
-        val distinctPackages = providers.map { it.provider.packageName }.distinct()
-        val appMetadata = distinctPackages.associateWith { pkg ->
-            try {
-                val ai = pm.getApplicationInfo(pkg, 0)
-                pm.getApplicationLabel(ai).toString() to pm.getApplicationIcon(ai)
-            } catch (e: Exception) {
-                pkg to null
+    val allGroups by produceState<List<WidgetAppGroup>>(emptyList(), providers) {
+        value = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val distinctPackages = providers.map { it.provider.packageName }.distinct()
+            val appMetadata = distinctPackages.associateWith { pkg ->
+                try {
+                    val ai = pm.getApplicationInfo(pkg, 0)
+                    val label = pm.getApplicationLabel(ai).toString()
+                    val iconBitmap = try {
+                        pm.getApplicationIcon(ai).toBitmap().asImageBitmap()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    label to iconBitmap
+                } catch (_: Exception) {
+                    pkg to null
+                }
+            }
+
+            providers.groupBy { it.provider.packageName }
+                .map { (pkg, pkgProviders) ->
+                    val (appLabel, appIcon) = appMetadata[pkg] ?: (pkg to null)
+                    val items = pkgProviders.map { info ->
+                        WidgetProviderItem(info, info.loadLabel(pm))
+                    }.sortedBy { it.label }
+                    WidgetAppGroup(pkg, appLabel, appIcon, items)
+                }
+                .sortedBy { it.appLabel.lowercase() }
+        }
+    }
+
+    val groupedWidgets = remember(allGroups, searchQuery) {
+        if (searchQuery.isBlank()) {
+            allGroups
+        } else {
+            allGroups.mapNotNull { group ->
+                if (group.appLabel.contains(searchQuery, ignoreCase = true)) {
+                    group
+                } else {
+                    val matched = group.widgets.filter { it.label.contains(searchQuery, ignoreCase = true) }
+                    if (matched.isNotEmpty()) group.copy(widgets = matched) else null
+                }
             }
         }
-
-        providers.map { info ->
-            val widgetLabel = info.loadLabel(pm)
-            val appLabel = appMetadata[info.provider.packageName]?.first ?: info.provider.packageName
-            WidgetProviderItem(info, widgetLabel) to appLabel
-        }
-        .filter { 
-            it.first.label.contains(searchQuery, ignoreCase = true) || 
-            it.second.contains(searchQuery, ignoreCase = true) 
-        }
-        .groupBy({ it.second }, { it.first })
-        .map { (appLabel, widgets) ->
-            val appIcon = appMetadata[widgets.first().info.provider.packageName]?.second
-            WidgetAppGroup(appLabel, appIcon, widgets.sortedBy { it.label })
-        }
-        .sortedBy { it.appLabel }
     }
 
     LaunchedEffect(groupedWidgets) {
         if (groupedWidgets.size == 1) {
-            expandedAppLabel = groupedWidgets.first().appLabel
+            expandedAppLabel = groupedWidgets.first().packageName
         }
     }
 
@@ -181,15 +199,15 @@ fun WidgetPickerScreen(
                 contentPadding = PaddingValues(bottom = 100.dp)
             ) {
                 groupedWidgets.forEachIndexed { index, group ->
-                    val isExpanded = expandedAppLabel == group.appLabel
-                    
-                    item(key = "header_${group.appLabel}") {
+                    val isExpanded = expandedAppLabel == group.packageName
+
+                    item(key = "header_${group.packageName}") {
                         AppAccordionHeader(
                             group = group,
                             isExpanded = isExpanded,
                             theme = theme,
                             onToggle = {
-                                expandedAppLabel = if (isExpanded) null else group.appLabel
+                                expandedAppLabel = if (isExpanded) null else group.packageName
                                 if (!isExpanded) {
                                     scope.launch {
                                         delay(200)
@@ -200,7 +218,7 @@ fun WidgetPickerScreen(
                         )
                     }
 
-                    item(key = "content_${group.appLabel}") {
+                    item(key = "content_${group.packageName}") {
                         AnimatedVisibility(
                             visible = isExpanded,
                             enter = expandVertically() + fadeIn(),
@@ -388,7 +406,7 @@ private fun AppAccordionHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             group.appIcon?.let {
                 Image(
-                    bitmap = it.toBitmap().asImageBitmap(),
+                    bitmap = it,
                     contentDescription = null,
                     modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
                 )

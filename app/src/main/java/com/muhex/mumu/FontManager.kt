@@ -274,15 +274,18 @@ fun FontSettings(
                     )
                     
                     IconButton(onClick = { refreshFonts() }) {
-                        val rotation = rememberInfiniteTransition().animateFloat(
-                            initialValue = 0f, targetValue = 360f,
-                            animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing))
-                        )
+                        val rotation = if (isRefreshing) {
+                            rememberInfiniteTransition(label = "fontRefresh").animateFloat(
+                                initialValue = 0f, targetValue = 360f,
+                                animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
+                                label = "fontRefreshAngle"
+                            ).value
+                        } else 0f
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = "Refresh",
                             tint = contentColor.copy(alpha = 0.6f),
-                            modifier = Modifier.rotate(if (isRefreshing) rotation.value else 0f)
+                            modifier = Modifier.rotate(rotation)
                         )
                     }
 
@@ -311,11 +314,14 @@ fun FontSettings(
                     } else {
                         items(userFonts, key = { it.absolutePath }) { fontFile ->
                             val fontPath = "file://${fontFile.absolutePath}"
+                            val previewTypeface = remember(fontPath) {
+                                FontManager.resolveTypeface(fontPath, Typeface.NORMAL)
+                            }
                             FontItemRow(
                                 name = fontFile.nameWithoutExtension.substringBeforeLast("_"),
                                 isSelected = currentFont == fontPath,
                                 contentColor = contentColor,
-                                typeface = try { Typeface.createFromFile(fontFile) } catch(e: Exception) { Typeface.DEFAULT },
+                                typeface = previewTypeface,
                                 onDelete = {
                                     if (FontManager.deleteUserFont(fontFile)) {
                                         refreshFonts()

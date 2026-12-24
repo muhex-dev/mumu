@@ -578,7 +578,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
     }
 
     private fun updateDrawerAppearance() {
-        val opacityProgress = prefs.getInt("drawer_opacity", 100)
+        val opacityProgress = prefs.getInt("drawer_opacity", 85)
         (binding.drawerCard.background?.mutate() as? GradientDrawable)?.let { background ->
             background.alpha = (opacityProgress * 2.55).toInt().coerceIn(0, 255)
         }

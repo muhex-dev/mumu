@@ -219,20 +219,36 @@ fun PinnedAppsTab(repository: AppRepository, prefs: SharedPreferences, contentCo
                     nowAppsCardWidth = 220f
                     nowAppsCardHeight = 64f
                     nowAppsVerticalOffset = 0f
+                    nowAppsHorizontalOffset = 0f
                     nowAppsVisibleCount = 3
                     nowAppsCornerRadius = 28f
-                    
+                    nowAppsDisplayMode = "both"
+                    nowAppsIconSize = 32f
+                    nowAppsTextSize = 15f
+                    nowAppsBgColor = AndroidColor.WHITE
+                    nowAppsStrokeColor = AndroidColor.WHITE
+                    nowAppsOpacity = 1.0f
+                    nowAppsTextColor = AndroidColor.BLACK
+
                     prefs.edit {
                         putFloat("now_apps_card_width", 220f)
                         putFloat("now_apps_card_height", 64f)
                         putFloat("now_apps_vertical_offset", 0f)
+                        putFloat("now_apps_horizontal_offset", 0f)
                         putInt("now_apps_visible_count", 3)
                         putFloat("now_apps_corner_radius", 28f)
+                        putString("now_apps_display_mode", "both")
+                        putFloat("now_apps_icon_size", 32f)
+                        putFloat("now_apps_text_size", 15f)
+                        putInt("now_apps_bg_color", AndroidColor.WHITE)
+                        putInt("now_apps_stroke_color", AndroidColor.WHITE)
+                        putFloat("now_apps_opacity", 1.0f)
+                        putInt("now_apps_text_color", AndroidColor.BLACK)
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
             ) {
-                Text("Restore Stack Defaults", color = contentColor.copy(alpha = 0.3f), style = MaterialTheme.typography.labelMedium)
+                Text("Restore Stack Defaults", color = contentColor.copy(alpha = 0.65f), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
