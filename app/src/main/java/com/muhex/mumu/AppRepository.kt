@@ -9,6 +9,8 @@ import android.os.UserManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * AppRepository: Manages the retrieval and pinning of installed applications.
@@ -22,10 +24,11 @@ class AppRepository private constructor(context: Context) {
     private val recentsPrefs = appContext.getSharedPreferences("recents_prefs", Context.MODE_PRIVATE)
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val userManager = appContext.getSystemService(Context.USER_SERVICE) as UserManager
+    private val systemAppsMutex = Mutex()
 
     private val appChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            // Clear cache and notify observers on background scope
+            // Clear cache and notify observers after pruning completes
             cachedSystemApps = null
             repositoryScope.launch {
                 pruneUninstalledApps()
@@ -33,7 +36,8 @@ class AppRepository private constructor(context: Context) {
             }
         }
     }
-    
+
+    @Volatile
     private var cachedSystemApps: List<AppModel>? = null
 
     // Flow to notify observers (like DrawerFragment) when apps change
@@ -52,14 +56,15 @@ class AppRepository private constructor(context: Context) {
     }
 
     init {
-        pruneUninstalledApps()
-        seedDefaultAppsIfEmpty()
+        repositoryScope.launch {
+            pruneUninstalledApps()
+            seedDefaultAppsIfEmpty()
+        }
     }
 
-    private fun seedDefaultAppsIfEmpty() {
+    private suspend fun seedDefaultAppsIfEmpty() {
         if (getDockIds().isEmpty()) {
-            repositoryScope.launch {
-                val allApps = getAllSystemApps(false)
+            val allApps = getAllSystemApps(false)
                 val defaultPackages = listOf(
                     "com.android.dialer", "com.google.android.dialer", "com.samsung.android.dialer",
                     "com.android.messaging", "com.google.android.apps.messaging",
@@ -103,7 +108,6 @@ class AppRepository private constructor(context: Context) {
                 if (toSeed.isNotEmpty()) {
                     updateDockOrderByIds(toSeed)
                 }
-            }
         }
     }
 
@@ -119,40 +123,38 @@ class AppRepository private constructor(context: Context) {
         appContext.registerReceiver(appChangeReceiver, filter)
     }
 
-    private fun pruneUninstalledApps() {
-        repositoryScope.launch {
-            val allApps = getAllSystemApps(true)
-            val allValidIds = allApps.map { getAppUniqueId(it) }.toSet()
+    private suspend fun pruneUninstalledApps() {
+        val allApps = getAllSystemApps(true)
+        val allValidIds = allApps.map { getAppUniqueId(it) }.toSet()
 
-            // Prune Pinned
-            val currentPinned = getPinnedIds()
-            val validPinned = currentPinned.filter { allValidIds.contains(it) }
-            if (currentPinned.size != validPinned.size) {
-                updatePinnedOrderByIds(validPinned)
-            }
+        // Prune Pinned
+        val currentPinned = getPinnedIds()
+        val validPinned = currentPinned.filter { allValidIds.contains(it) }
+        if (currentPinned.size != validPinned.size) {
+            updatePinnedOrderByIds(validPinned)
+        }
 
-            // Prune Dock
-            val currentDock = getDockIds()
-            val validDock = currentDock.filter { allValidIds.contains(it) }
-            if (currentDock.size != validDock.size) {
-                updateDockOrderByIds(validDock)
-            }
+        // Prune Dock
+        val currentDock = getDockIds()
+        val validDock = currentDock.filter { allValidIds.contains(it) }
+        if (currentDock.size != validDock.size) {
+            updateDockOrderByIds(validDock)
+        }
 
-            // Prune Hidden
-            val currentHidden = getHiddenIds()
-            val validHidden = currentHidden.filter { allValidIds.contains(it) }.toSet()
-            if (currentHidden.size != validHidden.size) {
-                hiddenPrefs.edit().putStringSet("hidden_app_ids", validHidden).apply()
-            }
-            
-            // Prune Recents
-            val recentsString = recentsPrefs.getString("recent_apps_list", "") ?: ""
-            if (recentsString.isNotEmpty()) {
-                val currentRecents = recentsString.split(",")
-                val validRecents = currentRecents.filter { allValidIds.contains(it) }
-                if (currentRecents.size != validRecents.size) {
-                    recentsPrefs.edit().putString("recent_apps_list", validRecents.joinToString(",")).apply()
-                }
+        // Prune Hidden
+        val currentHidden = getHiddenIds()
+        val validHidden = currentHidden.filter { allValidIds.contains(it) }.toSet()
+        if (currentHidden.size != validHidden.size) {
+            hiddenPrefs.edit().putStringSet("hidden_app_ids", validHidden).apply()
+        }
+
+        // Prune Recents
+        val recentsString = recentsPrefs.getString("recent_apps_list", "") ?: ""
+        if (recentsString.isNotEmpty()) {
+            val currentRecents = recentsString.split(",")
+            val validRecents = currentRecents.filter { allValidIds.contains(it) }
+            if (currentRecents.size != validRecents.size) {
+                recentsPrefs.edit().putString("recent_apps_list", validRecents.joinToString(",")).apply()
             }
         }
     }
@@ -226,31 +228,43 @@ class AppRepository private constructor(context: Context) {
     }
 
     fun getHiddenIds(): Set<String> {
-        return hiddenPrefs.getStringSet("hidden_app_ids", emptySet()) ?: emptySet()
+        return hiddenPrefs.getStringSet("hidden_app_ids", emptySet())?.toSet() ?: emptySet()
     }
 
     private suspend fun getAllSystemApps(forceRefresh: Boolean): List<AppModel> = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedSystemApps != null) return@withContext cachedSystemApps!!
-
-        val launcherApps = appContext.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-        val profiles = launcherApps.profiles
-        val updateTimestamp = if (forceRefresh) System.currentTimeMillis() else 0L
-
-        val allApps = profiles.flatMap { profile ->
-            launcherApps.getActivityList(null, profile).map { ri ->
-                AppModel(
-                    label = ri.label.toString(),
-                    packageName = ri.applicationInfo.packageName,
-                    className = ri.name,
-                    userHandle = profile,
-                    lastUpdated = updateTimestamp
-                )
-            }
+        if (!forceRefresh) {
+            cachedSystemApps?.let { return@withContext it }
         }
 
-        val sortedList = allApps.sortedBy { it.label.lowercase() }
-        cachedSystemApps = sortedList
-        sortedList
+        systemAppsMutex.withLock {
+            if (!forceRefresh) {
+                cachedSystemApps?.let { return@withLock it }
+            }
+
+            val launcherApps = appContext.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            val profiles = launcherApps.profiles
+            val updateTimestamp = if (forceRefresh) System.currentTimeMillis() else 0L
+
+            val allApps = profiles.flatMap { profile ->
+                try {
+                    launcherApps.getActivityList(null, profile).map { ri ->
+                        AppModel(
+                            label = ri.label.toString(),
+                            packageName = ri.applicationInfo.packageName,
+                            className = ri.name,
+                            userHandle = profile,
+                            lastUpdated = updateTimestamp
+                        )
+                    }
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+
+            val sortedList = allApps.sortedBy { it.label.lowercase() }
+            cachedSystemApps = sortedList
+            sortedList
+        }
     }
 
     fun updatePinnedOrderByIds(newList: List<String>) {

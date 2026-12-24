@@ -54,9 +54,7 @@ object AppMenuHelper {
         dialog: Dialog
     ) {
         val repository = AppRepository.getInstance(activity)
-        val userManager = activity.getSystemService(Context.USER_SERVICE) as android.os.UserManager
-        val serial = userManager.getSerialNumberForUser(app.userHandle)
-        val uniqueId = "${app.packageName}:$serial"
+        val uniqueId = repository.getAppUniqueId(app)
 
         // App basic info
         view.findViewById<ImageView>(R.id.menu_icon).load(app)

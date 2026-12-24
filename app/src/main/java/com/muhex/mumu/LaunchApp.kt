@@ -3,7 +3,6 @@ package com.muhex.mumu
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
-import android.os.UserManager
 import android.widget.Toast
 
 /**
@@ -12,9 +11,7 @@ import android.widget.Toast
 object LaunchApp {
 
     fun launch(context: Context, app: AppModel) {
-        val userManager = context.getSystemService(Context.USER_SERVICE) as UserManager
-        val serial = userManager.getSerialNumberForUser(app.userHandle)
-        val uniqueId = "${app.packageName}:$serial"
+        val uniqueId = AppRepository.getInstance(context).getAppUniqueId(app)
 
         val prefs = context.getSharedPreferences("locked_prefs", Context.MODE_PRIVATE)
         val lockedApps = prefs.getStringSet("locked_apps", emptySet()) ?: emptySet()
