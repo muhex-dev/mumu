@@ -15,14 +15,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import android.appwidget.AppWidgetManager
 import android.app.role.RoleManager
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +29,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 data class PermissionItem(
     val id: String,
@@ -42,10 +44,14 @@ data class PermissionItem(
     val request: (Activity) -> Unit
 )
 
+private const val PERMISSION_PREFS = "permission_prefs"
+private const val KEY_STORAGE_PERM_REQUESTED = "storage_perm_requested"
+
 @Composable
 fun PermissionCheckerPopup(onAllGranted: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity ?: return
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val permissions = remember {
         listOf(
@@ -73,16 +79,24 @@ fun PermissionCheckerPopup(onAllGranted: () -> Unit) {
                     }
                 },
                 { act ->
-                    val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
-                    
-                    if (!androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(act, perm) && 
-                        androidx.core.content.ContextCompat.checkSelfPermission(act, perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = android.net.Uri.fromParts("package", act.packageName, null)
+                    val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Manifest.permission.READ_MEDIA_IMAGES
+                    } else {
+                        Manifest.permission.READ_EXTERNAL_STORAGE
+                    }
+                    val permPrefs = act.getSharedPreferences(PERMISSION_PREFS, Context.MODE_PRIVATE)
+                    val requestedBefore = permPrefs.getBoolean(KEY_STORAGE_PERM_REQUESTED, false)
+
+                    if (requestedBefore && !ActivityCompat.shouldShowRequestPermissionRationale(act, perm) &&
+                        ContextCompat.checkSelfPermission(act, perm) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", act.packageName, null)
                         }
                         act.startActivity(intent)
                     } else {
-                        androidx.core.app.ActivityCompat.requestPermissions(act, arrayOf(perm), 1001)
+                        permPrefs.edit().putBoolean(KEY_STORAGE_PERM_REQUESTED, true).apply()
+                        ActivityCompat.requestPermissions(act, arrayOf(perm), 1001)
                     }
                 }
             ),
@@ -100,17 +114,21 @@ fun PermissionCheckerPopup(onAllGranted: () -> Unit) {
     var pendingPermissions by remember { mutableStateOf(permissions.filter { !it.check(context) }) }
     var dismissedItems by remember { mutableStateOf(setOf<String>()) }
 
-    // Re-check permissions when activity resumes
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(1000)
+    // Re-check permissions immediately on mount and whenever the host resumes
+    DisposableEffect(lifecycleOwner, context) {
+        fun recheck() {
             val currentPending = permissions.filter { !it.check(context) }
             pendingPermissions = currentPending
             if (currentPending.isEmpty()) {
                 onAllGranted()
-                break
             }
         }
+        recheck()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) recheck()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Filter out items the user has chosen to skip for now
@@ -224,12 +242,16 @@ fun isDefaultLauncher(context: Context): Boolean {
 fun requestDefaultLauncher(activity: Activity) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val roleManager = activity.getSystemService(Context.ROLE_SERVICE) as RoleManager
-        val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-        activity.startActivityForResult(intent, 1002)
-    } else {
-        val intent = Intent(Intent.ACTION_MAIN)
-        intent.addCategory(Intent.CATEGORY_HOME)
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        activity.startActivity(intent)
+        if (roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+            val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, 1002)
+            return
+        }
     }
+    val intent = Intent(Intent.ACTION_MAIN).apply {
+        addCategory(Intent.CATEGORY_HOME)
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    }
+    activity.startActivity(intent)
 }

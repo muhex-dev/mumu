@@ -14,12 +14,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.lifecycleScope
 import com.muhex.mumu.clock.ClockSettingsSheet
 import com.muhex.mumu.databinding.FragmentHomeBinding
 import com.muhex.mumu.widgets.WidgetHostManager
 import com.muhex.mumu.widgets.WidgetPickerActivity
-import kotlinx.coroutines.launch
 
 /**
  * HomeFragment: The primary screen of the launcher.
@@ -64,18 +62,19 @@ class HomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         initManagers()
         setupUI()
-        setupObservers()
         registerReceivers()
     }
 
     override fun onStart() {
         super.onStart()
         if (::widgetHostManager.isInitialized) widgetHostManager.startListening()
+        if (::homeActionHandler.isInitialized) homeActionHandler.registerTorchCallback()
     }
 
     override fun onStop() {
         super.onStop()
         if (::widgetHostManager.isInitialized) widgetHostManager.stopListening()
+        if (::homeActionHandler.isInitialized) homeActionHandler.unregisterTorchCallback()
     }
 
     override fun onResume() {
@@ -163,12 +162,6 @@ class HomeFragment : Fragment() {
         )
         setupComposeUIs()
         binding.btnSetDefaultLauncher.setOnClickListener { promptSetDefaultLauncher() }
-    }
-
-    private fun setupObservers() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            repository.appsChangedFlow.collect { refreshData() }
-        }
     }
 
     private fun applyCurrentSettings() {

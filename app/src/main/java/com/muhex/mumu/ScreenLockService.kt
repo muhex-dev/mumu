@@ -1,6 +1,8 @@
 package com.muhex.mumu
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -22,6 +24,11 @@ class ScreenLockService : AccessibilityService() {
         // Required override
     }
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         instance = null
@@ -31,9 +38,10 @@ class ScreenLockService : AccessibilityService() {
         private var instance: ScreenLockService? = null
 
         /**
-         * Triggers the lock screen action.
+         * Triggers the lock screen action. Requires Android 9 (API 28) or higher.
          */
         fun lock(): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
             return instance?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false
         }
 

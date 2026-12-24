@@ -26,9 +26,14 @@ class AppAuthenticator(private val context: Context) {
             return
         }
 
-        // In Kotlin, we can implement the callback right here with less boilerplate
+        val activity = context as? FragmentActivity
+        if (activity == null) {
+            onResult(false)
+            return
+        }
+
         val prompt = BiometricPrompt(
-            context as FragmentActivity,
+            activity,
             executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -40,7 +45,7 @@ class AppAuthenticator(private val context: Context) {
                 }
 
                 override fun onAuthenticationFailed() {
-                    onResult(false)
+                    // Non-terminal: BiometricPrompt remains open so the user can retry.
                 }
             }
         )

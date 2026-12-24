@@ -3,7 +3,6 @@ package com.muhex.mumu
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import androidx.compose.ui.platform.ComposeView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -48,7 +47,6 @@ class MainActivity : AppCompatActivity() {
         AppRepository.getInstance(this).registerReceivers()
         setupSystemUI()
         setupNavigation()
-        setupGlobalOverlays()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -82,17 +80,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupNavigation() {
         onBackPressedDispatcher.addCallback(this, drawerBackCallback)
-    }
-
-    private fun setupGlobalOverlays() {
-        val composeView = ComposeView(this).apply {
-            setContent {
-                PermissionCheckerPopup(onAllGranted = {
-                    // Optional: Refresh fragments or trigger data load after permissions
-                })
-            }
-        }
-        binding.root.addView(composeView)
     }
     // endregion
 
