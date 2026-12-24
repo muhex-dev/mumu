@@ -1,10 +1,8 @@
-  package com.muhex.mumu.clock
+package com.muhex.mumu.clock
 
 import android.content.Context
 import android.graphics.*
 import android.graphics.Color as AndroidColor
-import android.os.Handler
-import android.os.Looper
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
@@ -76,7 +74,6 @@ class RotatingClockView @JvmOverloads constructor(
     // --- Internal State & Animation ---
     private val calendar = Calendar.getInstance()
     private val pillRect = RectF()
-    private val mainHandler = Handler(Looper.getMainLooper())
     
     private val dayFormat = SimpleDateFormat("EEEE", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("dd MMMM", Locale.getDefault())
@@ -90,13 +87,14 @@ class RotatingClockView @JvmOverloads constructor(
     private var minuteRadius = 0f
     private var secondRadius = 0f
 
-    // --- Animation Runnable (60 FPS) ---
+    private val softShadowColor = AndroidColor.argb(170, 0, 0, 0)
+
+    // --- Animation Runnable (VSync-locked) ---
     private val updateRunnable = object : Runnable {
         override fun run() {
-            if (isShown) {
+            if (isShown && windowVisibility == VISIBLE) {
                 invalidate()
-                // Post at 16ms interval for ~60fps smooth rotation
-                mainHandler.postDelayed(this, 16)
+                postOnAnimation(this)
             }
         }
     }
@@ -108,7 +106,8 @@ class RotatingClockView @JvmOverloads constructor(
             textSize = _hourTextSize
             typeface = clockTypeface
             textAlign = Paint.Align.CENTER
-            setShadowLayer(10f, 0f, 2f, Color.BLACK)
+            fontFeatureSettings = "tnum"
+            setShadowLayer(10f, 0f, 2f, softShadowColor)
         }
 
         val pillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -116,7 +115,8 @@ class RotatingClockView @JvmOverloads constructor(
             textSize = _pillTextSize
             typeface = clockTypeface
             textAlign = Paint.Align.CENTER
-            setShadowLayer(8f, 0f, 2f, Color.BLACK)
+            fontFeatureSettings = "tnum"
+            setShadowLayer(8f, 0f, 2f, softShadowColor)
         }
 
         val day = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -124,8 +124,8 @@ class RotatingClockView @JvmOverloads constructor(
             textSize = 44f
             typeface = dateTypeface
             textAlign = Paint.Align.CENTER
-            letterSpacing = 0.1f
-            setShadowLayer(8f, 0f, 2f, Color.BLACK)
+            letterSpacing = 0.14f
+            setShadowLayer(8f, 0f, 2f, softShadowColor)
         }
 
         val date = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -133,8 +133,8 @@ class RotatingClockView @JvmOverloads constructor(
             textSize = 34f
             typeface = dateTypeface
             textAlign = Paint.Align.CENTER
-            alpha = 180
-            setShadowLayer(6f, 0f, 1f, Color.BLACK)
+            alpha = 195
+            setShadowLayer(6f, 0f, 1f, softShadowColor)
         }
 
         val customText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -142,7 +142,7 @@ class RotatingClockView @JvmOverloads constructor(
             textSize = _customTextSize
             typeface = dateTypeface
             textAlign = Paint.Align.CENTER
-            setShadowLayer(8f, 0f, 2f, Color.BLACK)
+            setShadowLayer(8f, 0f, 2f, softShadowColor)
         }
 
         val ringNum = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -150,7 +150,8 @@ class RotatingClockView @JvmOverloads constructor(
             textSize = 24f
             typeface = clockTypeface
             textAlign = Paint.Align.CENTER
-            setShadowLayer(4f, 0f, 1f, Color.BLACK)
+            fontFeatureSettings = "tnum"
+            setShadowLayer(4f, 0f, 1f, softShadowColor)
         }
 
         val ringLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -189,7 +190,7 @@ class RotatingClockView @JvmOverloads constructor(
             typeface = dateTypeface
             textAlign = Paint.Align.CENTER
             alpha = 215
-            setShadowLayer(6f, 0f, 1.5f, Color.BLACK)
+            setShadowLayer(6f, 0f, 1.5f, softShadowColor)
         }
     }
 
@@ -197,31 +198,32 @@ class RotatingClockView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        mainHandler.post(updateRunnable)
+        removeCallbacks(updateRunnable)
+        postOnAnimation(updateRunnable)
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        mainHandler.removeCallbacks(updateRunnable)
+        removeCallbacks(updateRunnable)
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
         if (visibility == VISIBLE && windowVisibility == VISIBLE) {
-            mainHandler.removeCallbacks(updateRunnable)
-            mainHandler.post(updateRunnable)
+            removeCallbacks(updateRunnable)
+            postOnAnimation(updateRunnable)
         } else {
-            mainHandler.removeCallbacks(updateRunnable)
+            removeCallbacks(updateRunnable)
         }
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         if (visibility == VISIBLE && isShown) {
-            mainHandler.removeCallbacks(updateRunnable)
-            mainHandler.post(updateRunnable)
+            removeCallbacks(updateRunnable)
+            postOnAnimation(updateRunnable)
         } else {
-            mainHandler.removeCallbacks(updateRunnable)
+            removeCallbacks(updateRunnable)
         }
     }
 
@@ -401,8 +403,8 @@ class RotatingClockView @JvmOverloads constructor(
             
             paints.ringLine.alpha = when {
                 isActive -> 255
-                isMajor -> 160
-                else -> 70
+                isMajor -> 175
+                else -> 65
             }
             
             val lineLength = if (isMajor) 35f else 20f

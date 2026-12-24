@@ -163,6 +163,20 @@ class HomeFragment : Fragment() {
         )
         setupComposeUIs()
         binding.btnSetDefaultLauncher.setOnClickListener { promptSetDefaultLauncher() }
+        val baseTopMargin = (12 * resources.displayMetrics.density).toInt()
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.btnSetDefaultLauncher) { view, insets ->
+            val topInset = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.statusBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            ).top
+            val lp = view.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+            if (lp != null && lp.topMargin != topInset + baseTopMargin) {
+                lp.topMargin = topInset + baseTopMargin
+                view.layoutParams = lp
+            }
+            insets
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(binding.btnSetDefaultLauncher)
     }
 
     private fun applyCurrentSettings() {

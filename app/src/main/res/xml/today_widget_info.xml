@@ -7,7 +7,7 @@
     android:minResizeWidth="120dp"
     android:minResizeHeight="80dp"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/mumu_widget_layout"
+    android:initialLayout="@layout/today_widget_layout"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen">
 </appwidget-provider>

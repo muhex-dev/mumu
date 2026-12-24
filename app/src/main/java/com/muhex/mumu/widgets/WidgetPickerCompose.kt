@@ -2,7 +2,8 @@ package com.muhex.mumu.widgets
 
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
-import android.graphics.drawable.Drawable
+import android.os.Build
+import android.util.LruCache
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -22,11 +23,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
@@ -43,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muhex.mumu.holoBorder
-import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -182,8 +182,15 @@ fun WidgetPickerScreen(
     Box(modifier = Modifier.fillMaxSize().background(theme.background)) {
         WidgetBackgroundGlows(theme.accent)
 
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-            WidgetPickerHeader(theme.text, theme.subText, theme.border, onDismiss)
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            WidgetPickerHeader(
+                widgetCount = providers.size,
+                textColor = theme.text,
+                subTextColor = theme.subText,
+                accentColor = theme.accent,
+                borderColor = theme.border,
+                onDismiss = onDismiss
+            )
 
             WidgetSearchBar(
                 query = searchQuery,
@@ -193,53 +200,93 @@ fun WidgetPickerScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 100.dp)
-            ) {
-                groupedWidgets.forEachIndexed { index, group ->
-                    val isExpanded = expandedAppLabel == group.packageName
-
-                    item(key = "header_${group.packageName}") {
-                        AppAccordionHeader(
-                            group = group,
-                            isExpanded = isExpanded,
-                            theme = theme,
-                            onToggle = {
-                                expandedAppLabel = if (isExpanded) null else group.packageName
-                                if (!isExpanded) {
-                                    scope.launch {
-                                        delay(200)
-                                        listState.animateScrollToItem(index * 2)
-                                    }
-                                }
-                            }
+            if (allGroups.isNotEmpty() && groupedWidgets.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .background(theme.text.copy(alpha = 0.06f), CircleShape)
+                                .border(0.75.dp, theme.border, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Widgets,
+                                contentDescription = null,
+                                tint = theme.subText,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "No widgets found",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = theme.text
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Try a different app or widget name",
+                            style = MaterialTheme.typography.bodySmall.copy(color = theme.subText),
+                            textAlign = TextAlign.Center
                         )
                     }
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 32.dp)
+                ) {
+                    groupedWidgets.forEachIndexed { index, group ->
+                        val isExpanded = expandedAppLabel == group.packageName
 
-                    item(key = "content_${group.packageName}") {
-                        AnimatedVisibility(
-                            visible = isExpanded,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .background(
-                                        theme.text.copy(alpha = 0.02f),
-                                        RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)
-                                    )
-                                    .padding(bottom = 8.dp)
+                        item(key = "header_${group.packageName}") {
+                            AppAccordionHeader(
+                                group = group,
+                                isExpanded = isExpanded,
+                                theme = theme,
+                                onToggle = {
+                                    expandedAppLabel = if (isExpanded) null else group.packageName
+                                    if (!isExpanded) {
+                                        scope.launch {
+                                            delay(200)
+                                            listState.animateScrollToItem(index * 2)
+                                        }
+                                    }
+                                }
+                            )
+                        }
+
+                        item(key = "content_${group.packageName}") {
+                            AnimatedVisibility(
+                                visible = isExpanded,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
                             ) {
-                                group.widgets.forEach { widget ->
-                                    WidgetPickerItemRow(
-                                        widget = widget,
-                                        theme = theme,
-                                        isSuccess = addedProviders.contains(widget.info.provider),
-                                        onWidgetSelected = { selectedWidgetForConfirmation = it }
-                                    )
+                                Column(
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .background(
+                                            theme.text.copy(alpha = 0.02f),
+                                            RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)
+                                        )
+                                        .padding(bottom = 8.dp)
+                                ) {
+                                    group.widgets.forEach { widget ->
+                                        WidgetPickerItemRow(
+                                            widget = widget,
+                                            theme = theme,
+                                            isSuccess = addedProviders.contains(widget.info.provider),
+                                            onWidgetSelected = { selectedWidgetForConfirmation = it }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -298,8 +345,10 @@ private fun SuccessIndicator(theme: WidgetPickerTheme) {
 
 @Composable
 private fun WidgetPickerHeader(
+    widgetCount: Int,
     textColor: Color,
     subTextColor: Color,
+    accentColor: Color,
     borderColor: Color,
     onDismiss: () -> Unit
 ) {
@@ -312,24 +361,44 @@ private fun WidgetPickerHeader(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
-            Text(
-                "Add Widget",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = textColor,
-                    letterSpacing = (-1).sp
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Add Widget",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textColor,
+                        letterSpacing = (-1).sp
+                    )
                 )
-            )
+                if (widgetCount > 0) {
+                    Surface(
+                        color = accentColor.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            text = "$widgetCount",
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = accentColor,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                }
+            }
             Text(
                 "Customize your home screen",
                 style = MaterialTheme.typography.bodyMedium.copy(color = subTextColor)
             )
         }
-        
+
         IconButton(
-            onClick = { 
+            onClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onDismiss() 
+                onDismiss()
             },
             modifier = Modifier
                 .background(textColor.copy(alpha = 0.05f), CircleShape)
@@ -352,8 +421,8 @@ private fun WidgetSearchBar(
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .holoBorder(
-                cornerRadius = 16.dp, 
-                durationMillis = 8000, 
+                cornerRadius = 16.dp,
+                durationMillis = 8000,
                 baseAlpha = theme.holoAlpha,
                 color = theme.text
             )
@@ -362,10 +431,21 @@ private fun WidgetSearchBar(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search widgets...", color = theme.subText.copy(alpha = 0.4f)) },
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = theme.subText.copy(alpha = 0.5f)) },
+            placeholder = { Text("Search widgets...", color = theme.subText.copy(alpha = 0.5f)) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = theme.subText.copy(alpha = 0.6f)) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Clear search",
+                            tint = theme.subText
+                        )
+                    }
+                }
+            },
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = theme.text.copy(alpha = 0.03f),
+                focusedContainerColor = theme.text.copy(alpha = 0.04f),
                 unfocusedContainerColor = theme.text.copy(alpha = 0.03f),
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
@@ -408,7 +488,7 @@ private fun AppAccordionHeader(
                 Image(
                     bitmap = it,
                     contentDescription = null,
-                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
                 )
             }
             Spacer(modifier = Modifier.width(16.dp))
@@ -427,7 +507,7 @@ private fun AppAccordionHeader(
             }
             Icon(
                 imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
                 tint = if (isExpanded) theme.accent else theme.subText,
                 modifier = Modifier.size(24.dp).rotate(rotation)
             )
@@ -444,18 +524,9 @@ private fun WidgetPickerItemRow(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val previewBitmap = rememberWidgetPreview(widget.info)
+    val sizeLabel = remember(widget.info) { formatWidgetSize(widget.info, context.resources.displayMetrics.density) }
 
-    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, widget.info) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                (widget.info.loadPreviewImage(context, 0) ?: widget.info.loadIcon(context, 0))
-                    ?.toBitmap()?.asImageBitmap()
-            } catch (e: Exception) {
-                null
-            }
-        }
-    }
-    
     val borderColor by animateColorAsState(
         if (isSuccess) theme.accent else theme.text.copy(alpha = 0.06f),
         label = "BorderColor"
@@ -490,20 +561,20 @@ private fun WidgetPickerItemRow(
                     if (bitmap != null) {
                         Image(
                             bitmap = bitmap,
-                            contentDescription = null,
+                            contentDescription = widget.label,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.padding(8.dp).fillMaxSize().clip(RoundedCornerShape(6.dp))
+                            modifier = Modifier.padding(8.dp).fillMaxSize().clip(RoundedCornerShape(8.dp))
                         )
                     } else {
                         Box(
-                            modifier = Modifier.size(48.dp).background(theme.accent.copy(0.1f), CircleShape),
+                            modifier = Modifier.size(48.dp).background(theme.accent.copy(0.12f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = widget.label.take(1).uppercase(),
-                                color = theme.accent,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 24.sp
+                            Icon(
+                                imageVector = Icons.Default.Widgets,
+                                contentDescription = null,
+                                tint = theme.accent,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
@@ -518,14 +589,14 @@ private fun WidgetPickerItemRow(
                         text = widget.label,
                         style = MaterialTheme.typography.titleMedium.copy(
                             color = theme.text,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.2.sp
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.1.sp
                         ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    
+
                     if (isSuccess) {
                         Icon(
                             imageVector = Icons.Default.Check,
@@ -535,19 +606,19 @@ private fun WidgetPickerItemRow(
                         )
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
+
                 Surface(
-                    color = theme.accent.copy(alpha = 0.15f),
+                    color = theme.accent.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = "${widget.info.minWidth} × ${widget.info.minHeight}",
+                        text = sizeLabel,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = theme.accent,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Bold
                         )
                     )
                 }
@@ -564,16 +635,8 @@ private fun WidgetConfirmationDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, widget.info) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                (widget.info.loadPreviewImage(context, 0) ?: widget.info.loadIcon(context, 0))
-                    ?.toBitmap()?.asImageBitmap()
-            } catch (e: Exception) {
-                null
-            }
-        }
-    }
+    val previewBitmap = rememberWidgetPreview(widget.info)
+    val sizeLabel = remember(widget.info) { formatWidgetSize(widget.info, context.resources.displayMetrics.density) }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -595,16 +658,32 @@ private fun WidgetConfirmationDialog(
                         color = theme.text
                     )
                 )
-                
-                Spacer(modifier = Modifier.height(8.dp))
-                
+
+                Spacer(modifier = Modifier.height(6.dp))
+
                 Text(
                     text = widget.label,
                     style = MaterialTheme.typography.bodyMedium.copy(color = theme.subText),
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Surface(
+                    color = theme.accent.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Text(
+                        text = sizeLabel,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = theme.accent,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Box(
                     modifier = Modifier
@@ -615,15 +694,15 @@ private fun WidgetConfirmationDialog(
                 ) {
                     if (previewBitmap != null) {
                         Image(
-                            bitmap = previewBitmap!!,
-                            contentDescription = null,
+                            bitmap = previewBitmap,
+                            contentDescription = widget.label,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.padding(12.dp).fillMaxSize().clip(RoundedCornerShape(8.dp))
+                            modifier = Modifier.padding(12.dp).fillMaxSize().clip(RoundedCornerShape(10.dp))
                         )
                     } else {
                         Icon(
-                            Icons.Default.Search, 
-                            contentDescription = null, 
+                            imageVector = Icons.Default.Widgets,
+                            contentDescription = null,
                             modifier = Modifier.size(48.dp),
                             tint = theme.accent
                         )
@@ -638,7 +717,7 @@ private fun WidgetConfirmationDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, theme.border),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = theme.text)
@@ -648,7 +727,7 @@ private fun WidgetConfirmationDialog(
 
                     Button(
                         onClick = onConfirm,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
                     ) {
@@ -662,25 +741,86 @@ private fun WidgetConfirmationDialog(
 
 // ── UTILS ────────────────────────────────────────────────────────────────────
 
+private object WidgetPreviewCache {
+    private val cache = LruCache<ComponentName, ImageBitmap>(64)
+
+    fun get(component: ComponentName): ImageBitmap? = cache.get(component)
+
+    fun put(component: ComponentName, bitmap: ImageBitmap) {
+        cache.put(component, bitmap)
+    }
+}
+
+@Composable
+private fun rememberWidgetPreview(info: AppWidgetProviderInfo): ImageBitmap? {
+    val context = LocalContext.current
+    val key = info.provider
+    val preview by produceState<ImageBitmap?>(
+        initialValue = WidgetPreviewCache.get(key),
+        key
+    ) {
+        if (value != null) return@produceState
+        value = withContext(Dispatchers.IO) {
+            try {
+                (info.loadPreviewImage(context, 0) ?: info.loadIcon(context, 0))
+                    ?.toBitmap()
+                    ?.asImageBitmap()
+                    ?.also { WidgetPreviewCache.put(key, it) }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    return preview
+}
+
+private fun formatWidgetSize(info: AppWidgetProviderInfo, density: Float): String {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val cw = info.targetCellWidth
+        val ch = info.targetCellHeight
+        if (cw > 0 && ch > 0) return "$cw × $ch"
+    }
+    val safeDensity = if (density > 0f) density else 1f
+    val minWDp = (info.minWidth / safeDensity)
+    val minHDp = (info.minHeight / safeDensity)
+    val cellsW = ((minWDp + 30f) / 70f).toInt().coerceAtLeast(1)
+    val cellsH = ((minHDp + 30f) / 70f).toInt().coerceAtLeast(1)
+    return "$cellsW × $cellsH"
+}
+
 @Composable
 private fun WidgetBackgroundGlows(accentColor: Color) {
     val infiniteTransition = rememberInfiniteTransition(label = "Glow")
     val glowOffset by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 50f,
+        initialValue = 0f, targetValue = 40f,
         animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Reverse),
         label = "Offset"
     )
 
-    Box(modifier = Modifier.fillMaxSize().blur(120.dp)) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Box(
-            modifier = Modifier.size(500.dp).align(Alignment.TopEnd)
-                .offset(x = 150.dp + glowOffset.dp, y = (-150).dp)
-                .background(accentColor.copy(alpha = 0.08f), CircleShape)
+            modifier = Modifier
+                .size(560.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 170.dp + glowOffset.dp, y = (-170).dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accentColor.copy(alpha = 0.14f), Color.Transparent)
+                    ),
+                    CircleShape
+                )
         )
         Box(
-            modifier = Modifier.size(450.dp).align(Alignment.BottomStart)
-                .offset(x = (-150).dp - glowOffset.dp, y = 200.dp)
-                .background(Color(0xFF7C6DFF).copy(alpha = 0.08f), CircleShape)
+            modifier = Modifier
+                .size(520.dp)
+                .align(Alignment.BottomStart)
+                .offset(x = (-170).dp - glowOffset.dp, y = 190.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(Color(0xFF7C6DFF).copy(alpha = 0.14f), Color.Transparent)
+                    ),
+                    CircleShape
+                )
         )
     }
 }

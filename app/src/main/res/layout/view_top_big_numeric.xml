@@ -29,7 +29,7 @@
             <View
                 android:layout_width="4dp"
                 android:layout_height="24dp"
-                android:background="@android:color/white" />
+                android:background="@drawable/pill_white_solid" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -43,19 +43,29 @@
                     android:fontFamily="sans-serif-black"
                     android:format12Hour="EEE"
                     android:format24Hour="EEE"
+                    android:letterSpacing="0.08"
+                    android:textAllCaps="true"
                     android:textColor="@android:color/white"
                     android:textSize="12sp"
-                    android:includeFontPadding="false" />
+                    android:includeFontPadding="false"
+                    android:shadowColor="#80000000"
+                    android:shadowRadius="5"
+                    android:shadowDy="1" />
 
                 <TextClock
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-black"
+                    android:fontFamily="sans-serif-medium"
                     android:format12Hour="MMMM dd"
                     android:format24Hour="MMMM dd"
+                    android:letterSpacing="0.04"
                     android:textColor="@android:color/white"
                     android:textSize="12sp"
-                    android:includeFontPadding="false" />
+                    android:alpha="0.88"
+                    android:includeFontPadding="false"
+                    android:shadowColor="#80000000"
+                    android:shadowRadius="5"
+                    android:shadowDy="1" />
             </LinearLayout>
         </LinearLayout>
 
@@ -71,33 +81,39 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-black"
+                android:fontFeatureSettings="tnum"
                 android:format12Hour="hh"
                 android:format24Hour="HH"
                 android:includeFontPadding="false"
                 android:textColor="@android:color/white"
-                android:textSize="90sp"
-                android:lineHeight="90sp" />
+                android:textSize="88sp"
+                android:lineHeight="88sp"
+                android:shadowColor="#88000000"
+                android:shadowRadius="10"
+                android:shadowDy="2" />
 
             <com.muhex.mumu.clock.OutlineTextClock
                 android:id="@+id/minuteView"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="-25dp"
+                android:layout_marginTop="-22dp"
                 android:fontFamily="sans-serif-black"
+                android:fontFeatureSettings="tnum"
                 android:format12Hour="mm"
                 android:format24Hour="mm"
                 android:includeFontPadding="false"
                 android:textColor="@android:color/white"
-                android:textSize="90sp"
-                android:lineHeight="90sp" />
+                android:textSize="88sp"
+                android:lineHeight="88sp" />
         </LinearLayout>
 
         <View
             android:id="@+id/bottomDivider"
-            android:layout_width="120dp"
+            android:layout_width="112dp"
             android:layout_height="3dp"
             android:layout_marginTop="8dp"
-            android:background="@android:color/white" />
+            android:background="@drawable/pill_white_solid"
+            android:alpha="0.85" />
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -111,21 +127,32 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.08"
                 android:text="STAY INSPIRED"
                 android:textAllCaps="true"
                 android:textColor="@android:color/white"
-                android:textSize="11sp" />
+                android:textSize="11sp"
+                android:alpha="0.82"
+                android:shadowColor="#80000000"
+                android:shadowRadius="5"
+                android:shadowDy="1" />
 
             <TextView
                 android:id="@+id/batteryText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:letterSpacing="0.06"
                 android:text="BATTERY --%"
                 android:textAllCaps="true"
                 android:textColor="@android:color/white"
                 android:textSize="10sp"
-                android:alpha="0.7" />
+                android:alpha="0.72"
+                android:shadowColor="#80000000"
+                android:shadowRadius="5"
+                android:shadowDy="1" />
         </LinearLayout>
     </LinearLayout>
 

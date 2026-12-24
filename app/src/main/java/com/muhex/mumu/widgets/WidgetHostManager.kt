@@ -23,11 +23,8 @@ import android.view.ViewOutlineProvider
 class WidgetHostManager(private val context: Context) {
 
     companion object {
-        const val HOST_ID        = 1024   // unique int identifying this host
-        const val REQUEST_PICK   = 2001   // used in WidgetPickerActivity
-        const val REQUEST_BIND   = 2002
-        const val REQUEST_CONFIG = 2003
-        private const val TAG    = "WidgetHostManager"
+        const val HOST_ID     = 1024   // unique int identifying this host
+        private const val TAG = "WidgetHostManager"
     }
 
     private val appWidgetManager = AppWidgetManager.getInstance(context.applicationContext)
@@ -86,8 +83,6 @@ class WidgetHostManager(private val context: Context) {
             widgetId,
             providerInfo
         ).also { view ->
-            view.setAppWidget(widgetId, providerInfo)
-            
             // Apply rounded corners to the widget host view
             val density = context.resources.displayMetrics.density
             val radius = 28 * density

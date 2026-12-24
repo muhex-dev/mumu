@@ -11,7 +11,9 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -402,8 +405,14 @@ fun WidgetStackScreen(
         ) {
             val currentSlot = slots.getOrNull(currentIndex)
             Column(
+                modifier = Modifier
+                    .widthIn(min = 248.dp, max = 320.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xC214141A))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 // Widget name label
                 val info = currentSlot?.let {
@@ -421,23 +430,24 @@ fun WidgetStackScreen(
                 if (widgetLabel.isNotEmpty()) {
                     Text(
                         widgetLabel,
-                        color = TextPrimary.copy(alpha = 0.7f),
-                        fontSize = 12.sp,
-                        letterSpacing = 0.5.sp
+                        color = TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.2.sp
                     )
                 }
 
                 // Dot indicator showing which widget we're on
                 if (slots.size > 1) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         slots.forEachIndexed { i, _ ->
                             Box(
                                 Modifier
-                                    .size(if (i == currentIndex) 7.dp else 4.dp)
+                                    .size(width = if (i == currentIndex) 16.dp else 5.dp, height = 5.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (i == currentIndex) Color.White
-                                        else Color.White.copy(0.3f)
+                                        else Color.White.copy(0.32f)
                                     )
                             )
                         }
@@ -446,7 +456,7 @@ fun WidgetStackScreen(
 
                 // Remove + Add row
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(36.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     EditActionButton(
@@ -472,34 +482,31 @@ fun WidgetStackScreen(
                 }
 
                 // Position & Size pill
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(SurfaceColor)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            onEnterPositioning()
-                        }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    onClick = onEnterPositioning,
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.2f))
                 ) {
                     Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 22.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            Icons.Default.OpenWith, null,
+                            Icons.Default.OpenWith,
+                            contentDescription = "Position & Size",
                             tint = TextPrimary,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Text(
                             "Position & Size",
                             color = TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.3.sp
+                            letterSpacing = 0.2.sp
                         )
                     }
                 }
@@ -515,10 +522,20 @@ fun WidgetStackScreen(
                 .align(Alignment.TopCenter)
                 .padding(top = 12.dp)
         ) {
-            Text(
-                "Tap background to dismiss",
-                color = TextMuted, fontSize = 11.sp, letterSpacing = 0.3.sp
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x9912121A))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    "Tap outside to dismiss",
+                    color = TextPrimary.copy(alpha = 0.8f),
+                    fontSize = 11.sp,
+                    letterSpacing = 0.3.sp
+                )
+            }
         }
 
         // ── Page dots (normal mode only) ──────────────────────────────────────
@@ -528,25 +545,30 @@ fun WidgetStackScreen(
             exit = fadeOut(tween(800)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 10.dp)
+                .padding(bottom = 12.dp)
         ) {
             Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0x7A12121A))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 slots.forEachIndexed { index, _ ->
                     val isActive = index == currentIndex
                     val animatedWidth by animateDpAsState(
-                        targetValue = if (isActive) 18.dp else 7.dp,
+                        targetValue = if (isActive) 18.dp else 6.dp,
                         animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
                         label = "dotWidth"
                     )
                     Box(
                         Modifier
-                            .size(width = animatedWidth, height = 7.dp)
-                            .clip(RoundedCornerShape(3.5.dp))
+                            .size(width = animatedWidth, height = 6.dp)
+                            .clip(RoundedCornerShape(3.dp))
                             .background(
-                                Color.White.copy(alpha = if (isActive) 1.0f else 0.3f)
+                                Color.White.copy(alpha = if (isActive) 1.0f else 0.32f)
                             )
                     )
                 }
@@ -583,11 +605,18 @@ private fun reportSizeToHostView(
 // ── Unavailable widget placeholder ────────────────────────────────────────────
 
 private fun buildUnavailableView(context: android.content.Context): View {
+    val density = context.resources.displayMetrics.density
+    val bg = android.graphics.drawable.GradientDrawable().apply {
+        setColor(android.graphics.Color.argb(148, 20, 20, 26))
+        cornerRadius = 28f * density
+        setStroke((0.75f * density).toInt().coerceAtLeast(1), android.graphics.Color.argb(42, 255, 255, 255))
+    }
     return android.widget.TextView(context).apply {
         text = "Widget unavailable"
-        setTextColor(android.graphics.Color.argb(150, 255, 255, 255))
+        setTextColor(android.graphics.Color.argb(200, 255, 255, 255))
         gravity = android.view.Gravity.CENTER
         textSize = 13f
+        background = bg
         layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -708,28 +737,28 @@ private fun EditActionButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(60.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(color.copy(alpha = 0.25f), color)
-                    ),
-                    CircleShape
-                )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick
-                ),
-            contentAlignment = Alignment.Center
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = color.copy(alpha = 0.22f),
+            border = BorderStroke(1.dp, color.copy(alpha = 0.55f)),
+            modifier = Modifier.size(56.dp)
         ) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
         Text(
-            label, color = TextPrimary,
-            fontSize = 12.sp, fontWeight = FontWeight.Medium,
-            letterSpacing = 0.3.sp
+            label,
+            color = TextPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.2.sp
         )
     }
 }
@@ -738,62 +767,75 @@ private fun EditActionButton(
 
 @Composable
 private fun EmptyWidgetState(onAddWidget: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(72.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(AccentColor.copy(0.35f), Color.Transparent)
-                    ), CircleShape
-                ),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .widthIn(max = 320.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color(0x9414141A))
+                .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            FilledIconButton(
+            Surface(
                 onClick = onAddWidget,
-                modifier = Modifier.size(56.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = AccentColor)
+                shape = CircleShape,
+                color = AccentColor.copy(alpha = 0.2f),
+                border = BorderStroke(1.dp, AccentColor.copy(alpha = 0.55f)),
+                modifier = Modifier.size(58.dp)
             ) {
-                Icon(Icons.Default.Add, null,
-                    tint = Color.White, modifier = Modifier.size(28.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add Widget",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "No widgets yet",
-            color = TextPrimary,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.2.sp
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Long-press this area after adding\na widget to edit or reposition it",
-            color = TextMuted, fontSize = 13.sp,
-            textAlign = TextAlign.Center, lineHeight = 19.sp
-        )
-        Spacer(Modifier.height(28.dp))
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(AccentColor)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onAddWidget
-                )
-                .padding(horizontal = 28.dp, vertical = 12.dp)
-        ) {
+            Spacer(Modifier.height(16.dp))
             Text(
-                "Add Widget", color = Color.White,
-                fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.3.sp
+                "Widget Stack",
+                color = TextPrimary,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.1.sp
             )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Add widgets here and swipe between them.\nLong-press anytime to edit or resize.",
+                color = TextMuted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                lineHeight = 19.sp
+            )
+            Spacer(Modifier.height(22.dp))
+            Surface(
+                onClick = onAddWidget,
+                shape = RoundedCornerShape(16.dp),
+                color = AccentColor,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "Add Widget",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.2.sp
+                    )
+                }
+            }
         }
     }
 }

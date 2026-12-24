@@ -253,7 +253,7 @@ class TopPagesManager(
         }
         
         val density = context.resources.displayMetrics.density
-        val dotSize = (7 * density).toInt()
+        val dotSize = (6 * density).toInt()
         val pillWidth = (18 * density).toInt() // Premium wider look for active dot
 
         if (container.childCount != displayPages.size) {
@@ -263,10 +263,11 @@ class TopPagesManager(
                 val dot = View(context).apply {
                     val w = if (isActive) pillWidth else dotSize
                     layoutParams = android.widget.LinearLayout.LayoutParams(w, dotSize).apply {
-                        setMargins((5 * density).toInt(), 0, (5 * density).toInt(), 0)
+                        setMargins((3 * density).toInt(), 0, (3 * density).toInt(), 0)
                     }
                     setBackgroundResource(R.drawable.pill_white_solid)
-                    alpha = if (isActive) 1.0f else 0.3f
+                    alpha = if (isActive) 1.0f else 0.34f
+                    contentDescription = "Page ${i + 1} of ${displayPages.size}"
                     setOnClickListener {
                         if (!isAnimating && i != currentPageIndex) {
                             val oldIdx = currentPageIndex
@@ -281,24 +282,28 @@ class TopPagesManager(
             for (i in 0 until container.childCount) {
                 val dot = container.getChildAt(i)
                 val isActive = i == currentPageIndex
-                
+
                 val targetWidth = if (isActive) pillWidth else dotSize
                 val params = dot.layoutParams as android.widget.LinearLayout.LayoutParams
-                
+
+                (dot.tag as? android.animation.ValueAnimator)?.cancel()
                 if (params.width != targetWidth) {
-                    val animator = android.animation.ValueAnimator.ofInt(params.width, targetWidth)
-                    animator.addUpdateListener { anim ->
-                        params.width = anim.animatedValue as Int
-                        dot.layoutParams = params
+                    val animator = android.animation.ValueAnimator.ofInt(params.width, targetWidth).apply {
+                        addUpdateListener { anim ->
+                            params.width = anim.animatedValue as Int
+                            dot.layoutParams = params
+                        }
+                        duration = 280
+                        interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
                     }
-                    animator.duration = 300
-                    animator.interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
+                    dot.tag = animator
                     animator.start()
                 }
 
+                dot.animate().cancel()
                 dot.animate()
-                    .alpha(if (isActive) 1.0f else 0.3f)
-                    .setDuration(300)
+                    .alpha(if (isActive) 1.0f else 0.34f)
+                    .setDuration(280)
                     .withStartAction {
                         dot.setBackgroundResource(R.drawable.pill_white_solid)
                     }
