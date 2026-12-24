@@ -9,3 +9,4 @@
 .cxx
 /hs_err_pid*
 .kotlin
+app/release/

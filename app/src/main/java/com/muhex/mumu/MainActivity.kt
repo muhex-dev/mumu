@@ -63,11 +63,7 @@ class MainActivity : AppCompatActivity() {
 
     // region Initialization
     private fun setupSystemUI() {
-        // Ensure transparent status and navigation bars for edge-to-edge look
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        
-        // Hide status bar on Home by default for a minimal launcher aesthetic
+        // Hide status bar on Home by default for a minimal launcher aesthetic (edge-to-edge handles transparent bars)
         setStatusBarVisible(false)
 
         // Prevent content from being hidden behind system bars in the drawer

@@ -26,6 +26,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -47,7 +48,6 @@ android {
 dependencies {
     implementation(libs.appcompat)
     implementation(libs.material)
-    implementation("androidx.palette:palette-ktx:1.0.0")
     implementation(libs.androidx.activity)
     implementation(libs.constraintlayout)
     implementation(libs.biometric)
@@ -71,9 +71,6 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     debugImplementation(libs.androidx.ui.tooling)
-
-    // CardStackView for Samsung Now-like bar
-    implementation("com.github.yuyakaido:cardstackview:2.3.4")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
