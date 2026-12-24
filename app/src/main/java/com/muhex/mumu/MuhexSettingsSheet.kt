@@ -319,7 +319,7 @@ fun MuhexSettingsSheet(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Build 2024.12.01-PRO • v1.4.0",
+                                text = "Muhex Launcher • v1.0",
                                 color = contentColor.copy(alpha = 0.5f),
                                 fontSize = 12.sp
                             )

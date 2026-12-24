@@ -4,7 +4,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -63,10 +65,11 @@ fun QuickMenu(
     onDismissFinished: () -> Unit = {}
 ) {
     val isDark = isSystemInDarkTheme()
-    val backgroundColor = if (isDark) Color.Black else Color.White
+    val backgroundColor = if (isDark) Color(0xFF121218).copy(alpha = 0.93f) else Color.White.copy(alpha = 0.95f)
     val contentColor = if (isDark) Color.White else Color.Black
     val secondaryContentColor = contentColor.copy(alpha = 0.6f)
-    val itemBgColor = if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.03f)
+    val itemBgColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+    val cardBorderColor = contentColor.copy(alpha = if (isDark) 0.14f else 0.08f)
 
     val revealProgress = remember { Animatable(0f) }
 
@@ -93,14 +96,19 @@ fun QuickMenu(
             kotlinx.coroutines.delay(10000) // Update every 10s
         }
     }
-    val timeFormatter = SimpleDateFormat("hh:mm a", Locale.getDefault())
-    val dateFormatter = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+    val timeFormatter = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
+    val dateFormatter = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
+    val cardShape = remember { RoundedCornerShape(28.dp) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Transparent)
-            .clickable { onAction(QuickMenuAction.Dismiss) },
+            .background(Color.Black.copy(alpha = 0.35f * revealProgress.value))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onAction(QuickMenuAction.Dismiss) }
+            .navigationBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -142,8 +150,9 @@ fun QuickMenu(
                     )
                 }
                 .clickable(enabled = false) {}
-                .clip(RoundedCornerShape(28.dp))
+                .clip(cardShape)
                 .background(backgroundColor)
+                .border(0.75.dp, cardBorderColor, cardShape)
                 .padding(16.dp) // Reduced main padding from 20dp
         ) {
             // Header

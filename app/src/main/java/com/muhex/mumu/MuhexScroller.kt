@@ -33,7 +33,7 @@ class MuhexScroller @JvmOverloads constructor(
     var customColor: Int? = null
     var lineStrokeWidth = 3f
     var lineMaxAlpha = 90
-    var baseLetterAlpha = 130
+    var baseLetterAlpha = 165
     var animationDuration = 250L
 
     // --- CALLBACKS ---

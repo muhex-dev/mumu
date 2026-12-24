@@ -64,36 +64,36 @@ fun PinnedApps(
     val prefs = remember { context.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE) }
     val view = LocalView.current
     
-    var cardBgColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_bg_color", android.graphics.Color.WHITE)) }
+    var cardBgColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_bg_color", 0xFF14141A.toInt())) }
     var strokeColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_stroke_color", android.graphics.Color.WHITE)) }
-    var textColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_text_color", android.graphics.Color.BLACK)) }
-    var cardWidth by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_width", 220f)) }
-    var cardHeight by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_height", 64f)) }
+    var textColorInt by remember { mutableIntStateOf(prefs.getInt("now_apps_text_color", android.graphics.Color.WHITE)) }
+    var cardWidth by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_width", 236f)) }
+    var cardHeight by remember { mutableFloatStateOf(prefs.getFloat("now_apps_card_height", 62f)) }
     var verticalOffset by remember { mutableFloatStateOf(prefs.getFloat("now_apps_vertical_offset", 0f)) }
     var horizontalOffset by remember { mutableFloatStateOf(prefs.getFloat("now_apps_horizontal_offset", 0f)) }
     var visibleCount by remember { mutableIntStateOf(prefs.getInt("now_apps_visible_count", 3)) }
-    var opacity by remember { mutableFloatStateOf(prefs.getFloat("now_apps_opacity", 1.0f)) }
-    var nowAppsTextSize by remember { mutableFloatStateOf(prefs.getFloat("now_apps_text_size", 15f)) }
+    var opacity by remember { mutableFloatStateOf(prefs.getFloat("now_apps_opacity", 0.78f)) }
+    var nowAppsTextSize by remember { mutableFloatStateOf(prefs.getFloat("now_apps_text_size", 14f)) }
     var displayMode by remember { mutableStateOf(prefs.getString("now_apps_display_mode", "both") ?: "both") }
-    var cornerRadius by remember { mutableFloatStateOf(prefs.getFloat("now_apps_corner_radius", 28f)) }
+    var cornerRadius by remember { mutableFloatStateOf(prefs.getFloat("now_apps_corner_radius", 24f)) }
     var iconSize by remember { mutableFloatStateOf(prefs.getFloat("now_apps_icon_size", 32f)) }
     var fontFamilyName by remember { mutableStateOf(prefs.getString("now_apps_font_family", "sans-serif-condensed") ?: "sans-serif-condensed") }
 
     val listener = remember {
         SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
             when (key) {
-                "now_apps_bg_color" -> cardBgColorInt = p.getInt(key, android.graphics.Color.WHITE)
+                "now_apps_bg_color" -> cardBgColorInt = p.getInt(key, 0xFF14141A.toInt())
                 "now_apps_stroke_color" -> strokeColorInt = p.getInt(key, android.graphics.Color.WHITE)
-                "now_apps_text_color" -> textColorInt = p.getInt(key, android.graphics.Color.BLACK)
-                "now_apps_card_width" -> cardWidth = p.getFloat(key, 220f)
-                "now_apps_card_height" -> cardHeight = p.getFloat(key, 64f)
+                "now_apps_text_color" -> textColorInt = p.getInt(key, android.graphics.Color.WHITE)
+                "now_apps_card_width" -> cardWidth = p.getFloat(key, 236f)
+                "now_apps_card_height" -> cardHeight = p.getFloat(key, 62f)
                 "now_apps_vertical_offset" -> verticalOffset = p.getFloat(key, 0f)
                 "now_apps_horizontal_offset" -> horizontalOffset = p.getFloat(key, 0f)
                 "now_apps_visible_count" -> visibleCount = p.getInt(key, 3)
-                "now_apps_opacity" -> opacity = p.getFloat(key, 1.0f)
-                "now_apps_text_size" -> nowAppsTextSize = p.getFloat(key, 15f)
+                "now_apps_opacity" -> opacity = p.getFloat(key, 0.78f)
+                "now_apps_text_size" -> nowAppsTextSize = p.getFloat(key, 14f)
                 "now_apps_display_mode" -> displayMode = p.getString(key, "both") ?: "both"
-                "now_apps_corner_radius" -> cornerRadius = p.getFloat(key, 28f)
+                "now_apps_corner_radius" -> cornerRadius = p.getFloat(key, 24f)
                 "now_apps_icon_size" -> iconSize = p.getFloat(key, 32f)
                 "now_apps_font_family" -> fontFamilyName = p.getString(key, "sans-serif-condensed") ?: "sans-serif-condensed"
             }

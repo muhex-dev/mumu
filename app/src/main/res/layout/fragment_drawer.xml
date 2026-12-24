@@ -62,8 +62,9 @@
             android:background="@android:color/transparent"
             android:clipToPadding="false"
             android:nestedScrollingEnabled="true"
-            android:paddingHorizontal="12dp"
-            android:paddingBottom="12dp" />
+            android:paddingStart="12dp"
+            android:paddingEnd="22dp"
+            android:paddingBottom="16dp" />
 
     </LinearLayout>
 
