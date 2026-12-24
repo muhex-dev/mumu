@@ -154,19 +154,29 @@ class RotatingClockView @JvmOverloads constructor(
         }
 
         val ringLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            strokeWidth = 6f
+            strokeWidth = 4.5f
             strokeCap = Paint.Cap.ROUND
+        }
+
+        val pillFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = AndroidColor.argb(72, 16, 16, 22)
         }
 
         val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 4f
+            strokeWidth = 3f
         }
-        
+
         val centerDisc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.BLACK
-            alpha = 20
+            color = AndroidColor.argb(42, 255, 255, 255)
+        }
+
+        val centerDiscBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f
+            color = AndroidColor.argb(85, 255, 255, 255)
         }
 
         val aura = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -178,7 +188,8 @@ class RotatingClockView @JvmOverloads constructor(
             textSize = 28f
             typeface = dateTypeface
             textAlign = Paint.Align.CENTER
-            alpha = 140
+            alpha = 215
+            setShadowLayer(6f, 0f, 1.5f, Color.BLACK)
         }
     }
 
@@ -223,15 +234,16 @@ class RotatingClockView @JvmOverloads constructor(
         if (width <= 0 || height <= 0) return
         
         centerX = (width / 2f) + _horizontalOffset
-        centerY = (height / 2f) + _verticalOffset
-        minuteRadius = width * 0.22f
-        secondRadius = width * 0.34f
-        
-        val auraRadius = secondRadius * 1.5f
+        centerY = (height * 0.39f) + _verticalOffset
+        val baseSize = minOf(width.toFloat(), height * 0.90f)
+        minuteRadius = baseSize * 0.18f
+        secondRadius = baseSize * 0.27f
+
+        val auraRadius = secondRadius * 1.45f
         if (auraRadius > 0) {
             paints.aura.shader = RadialGradient(
                 centerX, centerY, auraRadius,
-                intArrayOf(applyAlpha(_auraColor, 25), Color.TRANSPARENT),
+                intArrayOf(applyAlpha(_auraColor, 42), Color.TRANSPARENT),
                 null, Shader.TileMode.CLAMP
             )
         }
@@ -243,16 +255,15 @@ class RotatingClockView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (width <= 0 || height <= 0) return
-        
+
         calendar.timeInMillis = System.currentTimeMillis()
-        
-        // Dynamic re-centering for preview/offset updates
+
+        // Keep center proportional to top section height so rings, date, and quote never collide
         centerX = (width / 2f) + _horizontalOffset
-        centerY = (height / 2f) + _verticalOffset
+        centerY = (height * 0.39f) + _verticalOffset
 
         if (_showClock) drawAura(canvas)
-        if (_showDate) drawDateBlock(canvas)
-        
+
         if (_showClock) {
             canvas.save()
             canvas.scale(_clockScale, _clockScale, centerX, centerY)
@@ -260,6 +271,7 @@ class RotatingClockView @JvmOverloads constructor(
             canvas.restore()
         }
 
+        if (_showDate) drawDateBlock(canvas)
         if (_showCustomText) drawCustomText(canvas)
         if (_showQuote) drawQuote(canvas)
     }
@@ -279,13 +291,26 @@ class RotatingClockView @JvmOverloads constructor(
             }
         }
         if (_showQuote && _quote.isNotEmpty()) {
-            canvas.drawText(_quote, centerX, centerY + (_customTextVerticalOffset + 80f), paints.quote)
+            val maxWidth = width * 0.86f
+            val baseSize = paints.quote.textSize
+            val measured = paints.quote.measureText(_quote)
+            val fitSize = if (measured > maxWidth && measured > 0f) {
+                (baseSize * (maxWidth / measured)).coerceAtLeast(18f)
+            } else baseSize
+            val savedSize = paints.quote.textSize
+            paints.quote.textSize = fitSize
+            val defaultDateY = (centerY + (secondRadius + 132f) * _clockScale)
+                .coerceAtMost(height - 110f)
+            val quoteY = (defaultDateY + paints.date.textSize * 2.5f)
+                .coerceAtMost(height - 28f)
+            canvas.drawText(_quote, width / 2f + _horizontalOffset, quoteY, paints.quote)
+            paints.quote.textSize = savedSize
         }
     }
 
     private fun drawAura(canvas: Canvas) {
         if (!_showAura) return
-        canvas.drawCircle(centerX, centerY, secondRadius * 1.5f, paints.aura)
+        canvas.drawCircle(centerX, centerY, secondRadius * 1.45f, paints.aura)
     }
 
     private fun drawRotatingClock(canvas: Canvas) {
@@ -297,10 +322,12 @@ class RotatingClockView @JvmOverloads constructor(
         // Sub-second precision for ultra-smooth 60fps rotation
         val secRotation = (seconds * 6f) + (millis * 0.006f)
         val minRotation = (minutes * 6f) + (seconds * 0.1f) + (millis * 0.0001f)
-        
-        // 1. Center Hour
+
+        // 1. Center Hour with frosted glass disc & hairline border
         if (_showCenterDisc) {
-            canvas.drawCircle(centerX, centerY, minuteRadius * 0.7f, paints.centerDisc)
+            val discRadius = minuteRadius * 0.72f
+            canvas.drawCircle(centerX, centerY, discRadius, paints.centerDisc)
+            canvas.drawCircle(centerX, centerY, discRadius, paints.centerDiscBorder)
         }
         val hourText = twoDigits[if (hours == 0) 12 else hours]
         val hourYOffset = (paints.hour.descent() + paints.hour.ascent()) / 2f
@@ -318,20 +345,21 @@ class RotatingClockView @JvmOverloads constructor(
     private fun drawIndicator(canvas: Canvas, minutes: Int, seconds: Int) {
         canvas.save()
         canvas.rotate(_pillAngle, centerX, centerY)
-        
+
         paints.pillStroke.color = _ringColor
-        val pillHalfHeight = _pillTextSize * 1.1f
-        val pillWidth = (secondRadius - minuteRadius) + 130f
-        val pillLeft = centerX + minuteRadius - 40f
-        
+        val pillHalfHeight = _pillTextSize * 1.05f
+        val pillWidth = (secondRadius - minuteRadius) + 124f
+        val pillLeft = centerX + minuteRadius - 36f
+
         pillRect.set(pillLeft, centerY - pillHalfHeight, pillLeft + pillWidth, centerY + pillHalfHeight)
+        canvas.drawRoundRect(pillRect, pillHalfHeight, pillHalfHeight, paints.pillFill)
         canvas.drawRoundRect(pillRect, pillHalfHeight, pillHalfHeight, paints.pillStroke)
 
         val textYOffset = (paints.pillText.descent() + paints.pillText.ascent()) / 2f
-        
+
         // Render text without rotation inside the indicator
         canvas.save()
-        val mTextX = centerX + minuteRadius + 45f
+        val mTextX = centerX + minuteRadius + 40f
         canvas.translate(mTextX, centerY)
         canvas.rotate(-_pillAngle)
         canvas.drawText(twoDigits[minutes], 0f, -textYOffset, paints.pillText)
@@ -339,13 +367,13 @@ class RotatingClockView @JvmOverloads constructor(
 
         if (_showSeconds) {
             canvas.save()
-            val sTextX = centerX + secondRadius + 45f
+            val sTextX = centerX + secondRadius + 42f
             canvas.translate(sTextX, centerY)
             canvas.rotate(-_pillAngle)
             canvas.drawText(twoDigits[seconds], 0f, -textYOffset, paints.pillText)
             canvas.restore()
         }
-        
+
         canvas.restore()
     }
 
@@ -402,21 +430,23 @@ class RotatingClockView @JvmOverloads constructor(
     private fun drawDateBlock(canvas: Canvas) {
         if (!_showDate) return
         val dateCX = centerX + _dateHorizontalOffset
-        val dateCY = centerY + _dateVerticalOffset
+        val defaultDateY = (centerY + (secondRadius + 132f) * _clockScale)
+            .coerceAtMost(height - 110f)
+        val dateCY = defaultDateY + _dateVerticalOffset
 
         val dateKey = calendar.get(Calendar.YEAR) * 400 + calendar.get(Calendar.DAY_OF_YEAR)
         if (dateKey != lastDateKey) {
             lastDateKey = dateKey
             val now = calendar.time
-            cachedDayStr = dayFormat.format(now)
+            cachedDayStr = dayFormat.format(now).uppercase(Locale.getDefault())
             cachedDateStr = dateFormat.format(now)
         }
 
         val dayHeight = paints.day.textSize
         val dateHeight = paints.date.textSize
 
-        canvas.drawText(cachedDayStr, dateCX, dateCY - (dayHeight * 0.2f), paints.day)
-        canvas.drawText(cachedDateStr, dateCX, dateCY + (dateHeight * 1.1f), paints.date)
+        canvas.drawText(cachedDayStr, dateCX, dateCY - (dayHeight * 0.25f), paints.day)
+        canvas.drawText(cachedDateStr, dateCX, dateCY + (dateHeight * 0.95f), paints.date)
     }
 
     private fun drawCustomText(canvas: Canvas) {

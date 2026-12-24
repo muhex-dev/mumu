@@ -594,7 +594,7 @@ class DrawerFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeLis
             lineOffsetFromLetter = prefs.getFloat("scroller_line_offset", 40f)
             lineStrokeWidth = prefs.getFloat("scroller_line_thickness", 3f)
             lineMaxAlpha = prefs.getInt("scroller_line_alpha", 90)
-            baseLetterAlpha = prefs.getInt("scroller_base_alpha", 130)
+            baseLetterAlpha = prefs.getInt("scroller_base_alpha", 165)
             animationDuration = prefs.getInt("scroller_anim_duration", 250).toLong()
             touchSlop = prefs.getFloat("scroller_touch_slop", 80f)
             hapticEnabled = prefs.getBoolean("scroller_haptic", true)

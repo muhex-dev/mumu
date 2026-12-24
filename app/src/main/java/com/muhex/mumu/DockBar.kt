@@ -58,20 +58,20 @@ fun DockBar(
     var dockAlignment by remember { mutableStateOf(prefs.getString("dock_alignment", "left") ?: "left") }
     
     // Theming States
-    var bgColor by remember { mutableIntStateOf(prefs.getInt("dock_bg_color", android.graphics.Color.WHITE)) }
+    var bgColor by remember { mutableIntStateOf(prefs.getInt("dock_bg_color", 0xFF121218.toInt())) }
     var textColor by remember { mutableIntStateOf(prefs.getInt("dock_text_color", android.graphics.Color.WHITE)) }
-    var dockBgAlpha by remember { mutableFloatStateOf(prefs.getFloat("dock_bg_alpha", 0.15f)) }
+    var dockBgAlpha by remember { mutableFloatStateOf(prefs.getFloat("dock_bg_alpha", 0.52f)) }
     
     // Layout & Spacing States
-    var dockVerticalPadding by remember { mutableFloatStateOf(prefs.getFloat("dock_vertical_padding", 12f)) }
-    var dockBottomMargin by remember { mutableFloatStateOf(prefs.getFloat("dock_bottom_margin", 8f)) }
-    var dockHorizontalMargin by remember { mutableFloatStateOf(prefs.getFloat("dock_horizontal_margin", 0f)) }
+    var dockVerticalPadding by remember { mutableFloatStateOf(prefs.getFloat("dock_vertical_padding", 10f)) }
+    var dockBottomMargin by remember { mutableFloatStateOf(prefs.getFloat("dock_bottom_margin", 12f)) }
+    var dockHorizontalMargin by remember { mutableFloatStateOf(prefs.getFloat("dock_horizontal_margin", 16f)) }
     var horizontalOffset by remember { mutableFloatStateOf(prefs.getFloat("dock_horizontal_offset", 0f)) }
-    var spacing by remember { mutableFloatStateOf(prefs.getFloat("dock_spacing", 16f)) }
-    var cornerRadius by remember { mutableFloatStateOf(prefs.getFloat("dock_corner_radius", 32f)) }
+    var spacing by remember { mutableFloatStateOf(prefs.getFloat("dock_spacing", 18f)) }
+    var cornerRadius by remember { mutableFloatStateOf(prefs.getFloat("dock_corner_radius", 28f)) }
     
     // Content Appearance States
-    var iconSize by remember { mutableFloatStateOf(prefs.getFloat("dock_icon_size", 48f)) }
+    var iconSize by remember { mutableFloatStateOf(prefs.getFloat("dock_icon_size", 50f)) }
     var displayMode by remember { mutableStateOf(prefs.getString("dock_display_mode", "icon") ?: "icon") }
     var dockTextSize by remember { mutableFloatStateOf(prefs.getFloat("dock_text_size", 10f)) }
     var fontFamilyName by remember { mutableStateOf(prefs.getString("dock_font_family", "sans-serif-condensed") ?: "sans-serif-condensed") }
@@ -87,16 +87,16 @@ fun DockBar(
                 "show_dock_bar" -> showDock = p.getBoolean(key, true)
                 "dock_orientation" -> orientation = p.getString(key, "horizontal") ?: "horizontal"
                 "dock_alignment" -> dockAlignment = p.getString(key, "left") ?: "left"
-                "dock_bg_color" -> bgColor = p.getInt(key, android.graphics.Color.WHITE)
+                "dock_bg_color" -> bgColor = p.getInt(key, 0xFF121218.toInt())
                 "dock_text_color" -> textColor = p.getInt(key, android.graphics.Color.WHITE)
-                "dock_bg_alpha" -> dockBgAlpha = p.getFloat(key, 0.15f)
-                "dock_vertical_padding" -> dockVerticalPadding = p.getFloat(key, 12f)
-                "dock_bottom_margin" -> dockBottomMargin = p.getFloat(key, 8f)
-                "dock_horizontal_margin" -> dockHorizontalMargin = p.getFloat(key, 0f)
+                "dock_bg_alpha" -> dockBgAlpha = p.getFloat(key, 0.52f)
+                "dock_vertical_padding" -> dockVerticalPadding = p.getFloat(key, 10f)
+                "dock_bottom_margin" -> dockBottomMargin = p.getFloat(key, 12f)
+                "dock_horizontal_margin" -> dockHorizontalMargin = p.getFloat(key, 16f)
                 "dock_horizontal_offset" -> horizontalOffset = p.getFloat(key, 0f)
-                "dock_icon_size" -> iconSize = p.getFloat(key, 48f)
-                "dock_spacing" -> spacing = p.getFloat(key, 16f)
-                "dock_corner_radius" -> cornerRadius = p.getFloat(key, 32f)
+                "dock_icon_size" -> iconSize = p.getFloat(key, 50f)
+                "dock_spacing" -> spacing = p.getFloat(key, 18f)
+                "dock_corner_radius" -> cornerRadius = p.getFloat(key, 28f)
                 "dock_display_mode" -> displayMode = p.getString(key, "icon") ?: "icon"
                 "dock_text_size" -> dockTextSize = p.getFloat(key, 10f)
                 "dock_font_family" -> fontFamilyName = p.getString(key, "sans-serif-condensed") ?: "sans-serif-condensed"
@@ -120,10 +120,11 @@ fun DockBar(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
+            .navigationBarsPadding()
             .padding(
                 bottom = dockBottomMargin.dp,
-                start = if (!isHorizontal && dockAlignment == "left") dockHorizontalMargin.dp else 0.dp,
-                end = if (!isHorizontal && dockAlignment == "right") dockHorizontalMargin.dp else 0.dp
+                start = if (!isHorizontal && dockAlignment == "left") dockHorizontalMargin.dp else 12.dp,
+                end = if (!isHorizontal && dockAlignment == "right") dockHorizontalMargin.dp else 12.dp
             ),
         contentAlignment = if (isHorizontal) {
             Alignment.BottomCenter
@@ -139,12 +140,13 @@ fun DockBar(
             )
             .clip(dockShape)
             .background(dockColor)
+            .border(0.75.dp, Color.White.copy(alpha = 0.16f), dockShape)
 
         if (isHorizontal) {
             Row(
                 modifier = contentModifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = (spacing / 2).dp, vertical = dockVerticalPadding.dp),
+                    .padding(horizontal = 16.dp, vertical = dockVerticalPadding.dp),
                 horizontalArrangement = Arrangement.spacedBy(spacing.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

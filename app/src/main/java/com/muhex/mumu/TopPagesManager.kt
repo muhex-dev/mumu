@@ -414,8 +414,8 @@ class TopPagesManager(
             setRingColor(prefs.getInt("clock_ring_color$suffix", Color.WHITE))
             setRingNumberColor(prefs.getInt("clock_ring_num_color$suffix", Color.WHITE))
             setDateColor(prefs.getInt("clock_date_color$suffix", Color.WHITE))
-            setAuraColor(prefs.getInt("clock_aura_color$suffix", AndroidColor.parseColor("#20FFFFFF")))
-            setCenterDiscColor(prefs.getInt("clock_center_disc_color$suffix", AndroidColor.parseColor("#10FFFFFF")))
+            setAuraColor(prefs.getInt("clock_aura_color$suffix", AndroidColor.parseColor("#33FFFFFF")))
+            setCenterDiscColor(prefs.getInt("clock_center_disc_color$suffix", AndroidColor.parseColor("#26FFFFFF")))
             
             setShowAura(prefs.getBoolean("clock_show_aura$suffix", true))
             setShowCenterDisc(prefs.getBoolean("clock_show_center_disc$suffix", true))

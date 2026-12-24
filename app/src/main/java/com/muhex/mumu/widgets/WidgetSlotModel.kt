@@ -112,6 +112,6 @@ data class WidgetSlotModel(
 
         fun loadBottomPercent(context: android.content.Context): Float =
             context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                .getFloat(KEY_BOTTOM_PERCENT, 0.4f)
+                .getFloat(KEY_BOTTOM_PERCENT, 0.47f)
     }
 }

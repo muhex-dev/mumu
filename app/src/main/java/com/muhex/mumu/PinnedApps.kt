@@ -107,33 +107,40 @@ fun PinnedApps(
 
     if (apps.isEmpty()) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(bottom = 104.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             if (!isEditMode) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                val pillShape = RoundedCornerShape(24.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .graphicsLayer {
                             translationX = horizontalOffset.dp.toPx()
                             translationY = (-verticalOffset).dp.toPx()
                         }
-                        .padding(bottom = 60.dp)
+                        .clip(pillShape)
+                        .background(Color(0xFF121218).copy(alpha = 0.48f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), pillShape)
                         .combinedClickable(
                             onLongClick = onEmptyLongClick,
-                            onClick = {}
+                            onClick = onEmptyLongClick
                         )
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.AddCircle,
                         contentDescription = null,
-                        tint = Color(textColorInt).copy(alpha = 0.3f),
-                        modifier = Modifier.size(40.dp)
+                        tint = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "No apps pinned.\nLong press to add apps.",
-                        color = Color(textColorInt).copy(alpha = 0.4f),
+                        text = "Pin apps · Long press home",
+                        color = Color.White.copy(alpha = 0.88f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
@@ -151,7 +158,10 @@ fun PinnedApps(
     val safeVisibleCount = visibleCount.coerceAtLeast(1)
 
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .padding(bottom = 104.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         currentList.asReversed().forEachIndexed { index, app ->

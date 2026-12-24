@@ -64,14 +64,14 @@ fun DockSettingsPopup(
     var orientation by remember { mutableStateOf(prefs.getString("dock_orientation", "horizontal") ?: "horizontal") }
     var dockAlignment by remember { mutableStateOf(prefs.getString("dock_alignment", "left") ?: "left") }
 
-    var dockBottomMargin by remember { mutableFloatStateOf(prefs.getFloat("dock_bottom_margin", 8f)) }
-    var dockHorizontalMargin by remember { mutableFloatStateOf(prefs.getFloat("dock_horizontal_margin", 0f)) }
-    var dockSpacing by remember { mutableFloatStateOf(prefs.getFloat("dock_spacing", 16f)) }
+    var dockBottomMargin by remember { mutableFloatStateOf(prefs.getFloat("dock_bottom_margin", 12f)) }
+    var dockHorizontalMargin by remember { mutableFloatStateOf(prefs.getFloat("dock_horizontal_margin", 16f)) }
+    var dockSpacing by remember { mutableFloatStateOf(prefs.getFloat("dock_spacing", 18f)) }
     var dockDisplayMode by remember { mutableStateOf(prefs.getString("dock_display_mode", "icon") ?: "icon") }
-    var dockIconSize by remember { mutableFloatStateOf(prefs.getFloat("dock_icon_size", 48f)) }
+    var dockIconSize by remember { mutableFloatStateOf(prefs.getFloat("dock_icon_size", 50f)) }
     var dockTextSize by remember { mutableFloatStateOf(prefs.getFloat("dock_text_size", 10f)) }
-    var dockBgColor by remember { mutableIntStateOf(prefs.getInt("dock_bg_color", AndroidColor.WHITE)) }
-    var dockBgAlpha by remember { mutableFloatStateOf(prefs.getFloat("dock_bg_alpha", 0.15f)) }
+    var dockBgColor by remember { mutableIntStateOf(prefs.getInt("dock_bg_color", 0xFF121218.toInt())) }
+    var dockBgAlpha by remember { mutableFloatStateOf(prefs.getFloat("dock_bg_alpha", 0.52f)) }
     var dockTextColor by remember { mutableIntStateOf(prefs.getInt("dock_text_color", AndroidColor.WHITE)) }
     var showDockBar by remember { mutableStateOf(prefs.getBoolean("show_dock_bar", true)) }
 
